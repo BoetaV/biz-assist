@@ -1,0 +1,11 @@
+# Kept out of uploads and Docker builds: local tooling, caches, uploaded files, secrets.
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+var/
+tests/
+.env
+.env.*

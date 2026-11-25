@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>{{ title }}{% if number %} {{ number }}{% endif %}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 16mm 20mm;
+    @bottom-left { content: "{{ business.trading_name or business.name }}{% if number %} · {{ number }}{% endif %}"; font: 8pt Inter, "Helvetica Neue", Arial, sans-serif; color: #64748B; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Inter, "Helvetica Neue", Arial, sans-serif; color: #64748B; }
+  }
+  * { box-sizing: border-box; }
+  html { background: #fff; }
+  body {
+    margin: 0;
+    font: 9.5pt/1.45 Inter, "Helvetica Neue", Arial, sans-serif;
+    color: #0F172A;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Browser preview: a paper sheet. Print/PDF: plain page. */
+  @media screen {
+    html { background: #EEF2FB; }
+    body { max-width: 210mm; margin: 0 auto; padding: 14mm 14mm 18mm; background: #fff; min-height: 297mm; }
+  }
+  .accent { color: {{ accent }}; }
+  .bar { height: 4px; background: {{ accent }}; border-radius: 2px; margin-bottom: 18px; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+  .logo { max-width: 150px; max-height: 64px; object-fit: contain; margin-bottom: 8px; display: block; }
+  .supplier { font-size: 8.5pt; color: #475569; }
+  .supplier strong { display: block; font-size: 11pt; color: #0F172A; margin-bottom: 2px; }
+  .doc-title { text-align: right; flex-shrink: 0; white-space: nowrap; }
+  .supplier { min-width: 0; }
+  .doc-title h1 { margin: 0; font-size: 20pt; letter-spacing: -0.02em; color: {{ accent }}; font-weight: 700; }
+  .doc-title .num { font-size: 11pt; font-weight: 600; margin-top: 2px; }
+  .draft { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 99px; background: #FEF3C7; color: #B45309; font-size: 8pt; font-weight: 700; letter-spacing: .06em; }
+  .void { background: #FEE2E2; color: #B91C1C; }
+  .paid { background: #DCFCE7; color: #15803D; }
+  .meta { display: flex; justify-content: space-between; gap: 24px; margin: 22px 0 18px; }
+  .meta h2 { margin: 0 0 4px; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .08em; color: #64748B; font-weight: 600; }
+  .bill-to { font-size: 9pt; }
+  .bill-to strong { font-size: 10pt; }
+  .pre { white-space: pre-line; }
+  table.dates { border-collapse: collapse; font-size: 9pt; }
+  table.dates td { padding: 1px 0 1px 14px; }
+  table.dates td:first-child { color: #64748B; padding-left: 0; }
+  table.dates td:last-child { text-align: right; font-weight: 600; }
+  table.lines { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  table.lines th { text-align: left; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .06em; color: #64748B; font-weight: 600; padding: 7px 6px; border-bottom: 1.5px solid #0F172A; }
+  table.lines td { padding: 8px 6px; border-bottom: 1px solid #E6EAF2; vertical-align: top; }
+  table.lines tr { page-break-inside: avoid; }
+  .r { text-align: right; white-space: nowrap; }
+  .muted { color: #64748B; }
+  .small { font-size: 8pt; }
+  .totals { display: flex; justify-content: flex-end; margin-top: 10px; page-break-inside: avoid; }
+  .totals table { border-collapse: collapse; min-width: 240px; }
+  .totals td { padding: 4px 6px; }
+  .totals .grand td { border-top: 1.5px solid #0F172A; font-size: 12pt; font-weight: 700; padding-top: 8px; }
+  .totals .due td { background: {{ accent_soft }}; color: {{ accent }}; font-weight: 700; font-size: 11pt; }
+  .boxes { display: flex; gap: 16px; margin-top: 26px; page-break-inside: avoid; }
+  .box { flex: 1; border: 1px solid #E6EAF2; border-radius: 8px; padding: 10px 12px; font-size: 8.5pt; }
+  .box h2 { margin: 0 0 4px; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .08em; color: #64748B; font-weight: 600; }
+  .bank td { padding: 0 10px 0 0; }
+  .bank td:first-child { color: #64748B; }
+</style>
+</head>
+<body>
+  <div class="bar"></div>
+  <header>
+    <div class="supplier">
+      {% if logo_url %}<img class="logo" src="{{ logo_url }}" alt="">{% endif %}
+      <strong>{{ business.trading_name or business.name }}</strong>
+      {% if business.trading_name and business.trading_name != business.name %}{{ business.name }}<br>{% endif %}
+      {% if business.address %}<span class="pre">{{ business.address }}</span><br>{% endif %}
+      {% if business.vat_registered and business.vat_no %}VAT no. {{ business.vat_no }}<br>{% endif %}
+      {% if business.reg_no %}Reg. no. {{ business.reg_no }}<br>{% endif %}
+      {% if business.phone %}{{ business.phone }}{% endif %}{% if business.phone and business.email %} · {% endif %}{% if business.email %}{{ business.email }}{% endif %}
+    </div>
+    <div class="doc-title">
+      <h1>{{ title }}</h1>
+      <div class="num">{{ number or "Draft" }}</div>
+      {% if badge %}<span class="draft {{ badge_class }}">{{ badge }}</span>{% endif %}
+    </div>
+  </header>
+
+  <section class="meta">
+    <div class="bill-to">
+      <h2>{{ {"quote": "Quote for", "invoice": "Bill to", "credit_note": "Credit to"}[kind] }}</h2>
+      <strong>{{ customer.name }}</strong><br>
+      {% if customer.contact_person %}Attn: {{ customer.contact_person }}<br>{% endif %}
+      {% if customer.address %}<span class="pre">{{ customer.address }}</span><br>{% endif %}
+      {% if customer.vat_no %}VAT no. {{ customer.vat_no }}<br>{% endif %}
+      {% if customer.email %}<span class="muted">{{ customer.email }}</span>{% endif %}
+    </div>
+    <table class="dates">
+      <tr><td>{{ {"quote": "Quote date", "invoice": "Invoice date", "credit_note": "Credit note date"}[kind] }}</td><td>{{ doc.issue_date | date }}</td></tr>
+      {% if kind == "quote" %}
+      <tr><td>Valid until</td><td>{{ doc.valid_until | date }}</td></tr>
+      {% elif kind == "invoice" %}
+      <tr><td>Due date</td><td>{{ doc.due_date | date }}</td></tr>
+      {% else %}
+      <tr><td>Tax invoice</td><td>{{ invoice_number }}</td></tr>
+      {% endif %}
+      {% if source_quote_number %}<tr><td>Quote ref.</td><td>{{ source_quote_number }}</td></tr>{% endif %}
+    </table>
+  </section>
+
+  <table class="lines">
+    <thead>
+      <tr>
+        <th style="width:46%">Description</th>
+        <th class="r">Qty</th>
+        <th class="r">Unit price</th>
+        {% if has_discount %}<th class="r">Disc.</th>{% endif %}
+        {% if show_vat_column %}<th class="r">VAT</th>{% endif %}
+        <th class="r">Amount{% if business.vat_registered %} excl.{% endif %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for line in lines %}
+      <tr>
+        <td><span class="pre">{{ line.description }}</span></td>
+        <td class="r">{{ line.qty | qty }}{% if line.unit and line.unit != "each" %} <span class="muted small">{{ line.unit }}</span>{% endif %}</td>
+        <td class="r">{{ line.unit_price | zar }}</td>
+        {% if has_discount %}<td class="r">{% if line.discount_pct %}{{ line.discount_pct | pct }}{% else %}<span class="muted">–</span>{% endif %}</td>{% endif %}
+        {% if show_vat_column %}<td class="r">{{ line.vat_rate | pct }}</td>{% endif %}
+        <td class="r">{{ line.line_total | zar }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No items yet</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="totals">
+    <table>
+      <tr><td class="muted">Subtotal{% if business.vat_registered %} (excl. VAT){% endif %}</td><td class="r">{{ doc.subtotal | zar }}</td></tr>
+      {% if business.vat_registered %}
+        {% for v in vat_breakdown %}
+        <tr><td class="muted">VAT {{ v.rate | pct }}{% if vat_breakdown | length > 1 %} on {{ v.net | zar }}{% endif %}</td><td class="r">{{ v.vat | zar }}</td></tr>
+        {% else %}
+        <tr><td class="muted">VAT</td><td class="r">{{ 0 | zar }}</td></tr>
+        {% endfor %}
+      {% endif %}
+      <tr class="grand"><td>{{ "Total credit" if kind == "credit_note" else "Total" }}</td><td class="r">{{ doc.total | zar }}</td></tr>
+      {% if kind == "invoice" and doc.amount_paid > 0 %}
+      <tr><td class="muted">Paid</td><td class="r">-{{ doc.amount_paid | zar }}</td></tr>
+      {% endif %}
+      {% if kind == "invoice" and doc.amount_credited > 0 %}
+      <tr><td class="muted">Credited</td><td class="r">-{{ doc.amount_credited | zar }}</td></tr>
+      {% endif %}
+      {% if kind == "invoice" and doc.status.value != "void" %}
+      <tr class="due"><td>Balance due</td><td class="r">{{ doc.balance | zar }}</td></tr>
+      {% endif %}
+    </table>
+  </div>
+
+  <div class="boxes">
+    {% if pay_url %}
+    <div class="box pay">
+      <h2>Pay online</h2>
+      <p style="margin:0 0 4px">Card or instant EFT, securely:</p>
+      <a href="{{ pay_url }}" style="color:{{ accent }};font-weight:700;word-break:break-all">{{ pay_url }}</a>
+    </div>
+    {% endif %}
+    {% if kind == "invoice" and business.bank_details %}
+    <div class="box">
+      <h2>Pay by EFT</h2>
+      <table class="bank">
+        <tr><td>Bank</td><td>{{ business.bank_details.bank_name }}</td></tr>
+        <tr><td>Account holder</td><td>{{ business.bank_details.account_holder }}</td></tr>
+        <tr><td>Account no.</td><td>{{ business.bank_details.account_number }}</td></tr>
+        <tr><td>Branch code</td><td>{{ business.bank_details.branch_code }}</td></tr>
+        <tr><td>Type</td><td>{{ business.bank_details.account_type }}</td></tr>
+        <tr><td>Reference</td><td><strong>{{ number or "invoice number" }}</strong></td></tr>
+      </table>
+    </div>
+    {% endif %}
+    {% if kind == "credit_note" %}
+    <div class="box">
+      <h2>Reason</h2>
+      <div class="pre">{{ doc.reason }}</div>
+    </div>
+    {% endif %}
+    {% if doc.notes or doc.terms %}
+    <div class="box">
+      {% if doc.notes %}<h2>Notes</h2><div class="pre">{{ doc.notes }}</div>{% endif %}
+      {% if doc.terms %}<h2 style="margin-top:{{ '8px' if doc.notes else '0' }}">Terms</h2><div class="pre">{{ doc.terms }}</div>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% if kind == "invoice" and doc.status.value == "void" and doc.void_reason %}
+  <p class="small muted" style="margin-top:16px">Voided: {{ doc.void_reason }}</p>
+  {% endif %}
+</body>
+</html>

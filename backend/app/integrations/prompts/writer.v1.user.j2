@@ -1,0 +1,65 @@
+{% set length_words = {"short": "about 120 words", "standard": "about 300 words", "detailed": "about 600 words"}[length] %}
+Write: {{ kind_label }}.
+{% if kind == "proposal" %}
+A business proposal the customer can say yes to. Use these sections as Markdown headings: Summary, What we'll do (scope, as a list), How it will work (approach and timeline), Investment (pricing: take it from the linked quote if there is one, otherwise use a placeholder), Next steps. Open the summary with the customer's need and the outcome they'll get. Length: {{ length_words if length != "standard" else "about 450 words" }}.
+{% elif kind == "cover_letter" %}
+A cover letter to go with a quote, tender or proposal. One short opening paragraph on what is enclosed and why the business is a good fit, a few specific strengths from the brief, and a clear close inviting the next step. No headings. Length: {{ length_words }}.
+{% elif kind == "payment_reminder" %}
+A payment reminder for the linked invoice, to send on {{ "WhatsApp" if channel == "whatsapp" else "email" }}. Tone: {{ tone }}. Mention the invoice number, the amount still owed, the due date and, if overdue, how many days. {% if channel == "whatsapp" %}Keep it to 2-4 short sentences, no headings, no subject line, no sign-off block.{% else %}Start with a one-line "Subject:" line, then a short email.{% endif %} Never threaten legal action unless the brief explicitly says to. Offer to talk if there's a problem.
+{% elif kind == "follow_up" %}
+A friendly follow-up message about the linked quote (or the brief), checking whether the customer has questions and nudging towards a decision. Mention when the quote expires if known. Length: {{ "about 80 words" if length == "short" else length_words }}. No headings.
+{% elif kind == "tender_response" %}
+A response to a tender / request for quotation. Mirror the requirements in the brief, in the same order, as Markdown headings, and say how the business meets each one. Add a short company overview at the start and a compliance checklist at the end, using placeholders like [B-BBEE level] or [CSD number] for anything not provided. Length: {{ length_words if length != "standard" else "about 700 words" }}.
+{% elif kind == "price_increase" %}
+A price increase notice to a customer. Explain the change, when it takes effect and why (from the brief), thank them for their business, and reassure them about quality and service. Honest, not apologetic or defensive. Length: {{ length_words }}. No headings.
+{% else %}
+A business letter. Purpose and points from the brief. Length: {{ length_words }}. Headings only if the letter is long.
+{% endif %}
+Tone: {{ tone }}.
+
+<business>
+Name: {{ business.name }}{% if business.trading_name %} (trading as {{ business.trading_name }}){% endif %}
+
+{% if business.phone %}Phone: {{ business.phone }}
+{% endif %}{% if business.email %}Email: {{ business.email }}
+{% endif %}VAT registered: {{ "yes" if business.vat_registered else "no" }}
+Payment terms: {{ business.payment_terms_days }} days
+</business>
+{% if customer %}
+
+<customer>
+Name: {{ customer.name }}
+{% if customer.contact_person %}Contact person: {{ customer.contact_person }}
+{% endif %}</customer>
+{% endif %}
+{% if quote %}
+
+<quote>
+Number: {{ quote.number or "draft" }}
+Date: {{ quote.issue_date }} · valid until {{ quote.valid_until }}
+Items:
+{% for line in quote.lines %}- {{ line.description }} · qty {{ line.qty }}{% if line.unit %} {{ line.unit }}{% endif %} · {{ line.unit_price }} each · {{ line.total }}
+{% endfor %}Subtotal: {{ quote.subtotal }} · VAT: {{ quote.vat_total }} · Total: {{ quote.total }}
+</quote>
+{% endif %}
+{% if invoice %}
+
+<invoice>
+Number: {{ invoice.number }}
+Issued: {{ invoice.issue_date }} · due: {{ invoice.due_date }}
+Total: {{ invoice.total }} · paid so far: {{ invoice.amount_paid }} · still owed: {{ invoice.balance }}
+{% if invoice.days_overdue %}Days overdue: {{ invoice.days_overdue }}
+{% endif %}</invoice>
+{% endif %}
+{% if template %}
+
+<style_example>
+A document the owner wrote before. Match its tone, structure and phrasing where it fits, but use the facts above, not the example's.
+
+{{ template }}
+</style_example>
+{% endif %}
+
+<owner_brief>
+{{ brief or "(no extra notes)" }}
+</owner_brief>

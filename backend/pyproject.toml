@@ -1,0 +1,65 @@
+[project]
+name = "biz-assist-backend"
+version = "0.1.0"
+description = "Biz-Assist API: quotes, invoices, debtors, reports, AI writer and WhatsApp for small businesses"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "email-validator>=2.2",
+    "sqlalchemy[asyncio]>=2.1",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    "pyjwt>=2.10",
+    "pwdlib[argon2]>=0.2.1",
+    "python-multipart>=0.0.17",
+    "boto3>=1.35",
+    "arq>=0.26",
+    "weasyprint>=70",  # URLFetcher class API (see services/rendering.py)
+    "jinja2>=3.1",
+    "tzdata>=2024.1",  # zoneinfo data on Windows and slim images
+    "anthropic>=2.13",
+    "markdown-it-py>=3",
+    "python-docx>=1.1",
+    "httpx>=0.28",  # WhatsApp, Yoco and PayFast APIs
+    "cryptography>=44",  # encrypts payment-provider keys at rest
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.28",
+    "aiosqlite>=0.20",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "boto3-stubs[s3]>=1.35",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "S", "ASYNC", "RUF"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S107", "E402"]
+"alembic/**" = ["N999"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["arq.*", "weasyprint.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+testpaths = ["tests"]

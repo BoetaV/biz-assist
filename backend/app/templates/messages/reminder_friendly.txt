@@ -1,0 +1,5 @@
+Hi {{ first_name }}, a friendly reminder from {{ business_name }}: invoice {{ number }} for {{ balance }} {% if days_overdue > 0 %}was due on {{ due_date }}{% elif days_until_due == 0 %}is due today{% else %}is due on {{ due_date }}{% endif %}.
+{% if bank %}
+You can pay by EFT to {{ bank.bank_name }}, account {{ bank.account_number }} (branch {{ bank.branch_code }}), reference {{ number }}.
+{% endif %}
+If you've already paid, thank you, and please ignore this message.

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>{{ business.trading_name or business.name }} · {{ label }} report</title>
+<style>
+  @page {
+    size: A4;
+    margin: 14mm 14mm 18mm;
+    @bottom-left { content: "{{ business.trading_name or business.name }} · Business report · {{ label }}"; font: 8pt Inter, "Helvetica Neue", Arial, sans-serif; color: #64748B; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Inter, "Helvetica Neue", Arial, sans-serif; color: #64748B; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 9.5pt/1.5 Inter, "Helvetica Neue", Arial, sans-serif; color: #0F172A; font-variant-numeric: tabular-nums; }
+  @media screen {
+    html { background: #EEF2FB; }
+    body { max-width: 210mm; margin: 0 auto; padding: 12mm; background: #fff; min-height: 297mm; }
+  }
+  .bar { height: 4px; background: {{ accent }}; border-radius: 2px; margin-bottom: 14px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+  header > div { min-width: 0; flex: 1; }
+  header h1 { margin: 0; font-size: 18pt; letter-spacing: -0.02em; white-space: nowrap; }
+  .keep { page-break-inside: avoid; }
+  .chart svg { display: block; width: 100%; height: 58mm; }
+  header .sub { color: #64748B; }
+  .logo { max-height: 44px; max-width: 130px; object-fit: contain; }
+  h2 { font-size: 8pt; text-transform: uppercase; letter-spacing: .08em; color: #64748B; margin: 18px 0 8px; font-weight: 600; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .kpi { border: 1px solid #E6EAF2; border-radius: 10px; padding: 9px 10px; page-break-inside: avoid; }
+  .kpi .label { font-size: 8pt; color: #64748B; }
+  .kpi .value { font-size: 13.5pt; font-weight: 700; margin-top: 2px; white-space: nowrap; }
+  .kpi .delta { font-size: 7.5pt; margin-top: 2px; }
+  .up { color: #15803D; } .down { color: #B91C1C; } .flat { color: #64748B; }
+  .bad { color: #B91C1C; }
+  .narrative { background: #F6F8FC; border-radius: 10px; padding: 12px 14px; font-size: 10pt; }
+  .narrative .src { font-size: 7.5pt; color: #64748B; margin-top: 6px; }
+  ol.recs { margin: 0; padding: 0; list-style: none; counter-reset: r; display: grid; gap: 8px; }
+  ol.recs li { counter-increment: r; border: 1px solid #E6EAF2; border-radius: 10px; padding: 9px 12px 9px 36px; position: relative; page-break-inside: avoid; }
+  ol.recs li::before { content: counter(r); position: absolute; left: 11px; top: 9px; width: 17px; height: 17px; border-radius: 50%; background: {{ accent }}; color: #fff; font-size: 8pt; font-weight: 700; text-align: center; line-height: 17px; }
+  ol.recs strong { display: block; }
+  .cols { display: flex; gap: 14px; }
+  .cols > div { flex: 1; min-width: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .05em; color: #64748B; font-weight: 600; padding: 5px 4px; border-bottom: 1.5px solid #0F172A; }
+  td { padding: 5px 4px; border-bottom: 1px solid #E6EAF2; }
+  .r { text-align: right; white-space: nowrap; }
+  .legend { font-size: 8pt; color: #64748B; margin-bottom: 4px; }
+  .legend span { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+  .muted { color: #64748B; }
+</style>
+</head>
+<body>
+  <div class="bar"></div>
+  <header>
+    <div>
+      <div class="sub">{{ business.trading_name or business.name }}</div>
+      <h1>Business report · {{ label }}</h1>
+      <div class="sub">{% if m.partial %}Month to date, up to {{ end_label }}{% else %}{{ start_label }} – {{ end_label }}{% endif %}</div>
+    </div>
+    {% if business.logo_url %}<img class="logo" src="{{ business.logo_url }}" alt="">{% endif %}
+  </header>
+
+  <h2>Key figures</h2>
+  <div class="kpis">
+    {% for k in kpis %}
+    <div class="kpi">
+      <div class="label">{{ k.label }}</div>
+      <div class="value {{ 'bad' if k.bad }}">{{ k.value }}</div>
+      {% if k.delta is not none %}<div class="delta {{ k.delta_class }}">{{ k.delta }}</div>{% elif k.note %}<div class="delta flat">{{ k.note }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  <h2>Summary</h2>
+  <div class="narrative">
+    {{ report.narrative }}
+    <div class="src">{% if report.narrative_source == "claude" %}Written by AI from the figures in this report. Check before acting on it.{% else %}Automatic summary from the figures in this report.{% endif %}</div>
+  </div>
+
+  <h2>Three things to do next</h2>
+  <ol class="recs">
+    {% for r in report.recommendations %}
+    <li><strong>{{ r.title }}</strong>{{ r.detail }}</li>
+    {% endfor %}
+  </ol>
+
+  <div class="keep chart">
+    <h2>Invoiced vs collected, last 12 months</h2>
+    <div class="legend"><span style="background:#A9BFFB;margin-left:0"></span>Invoiced (incl. VAT)<span style="background:{{ accent }}"></span>Collected</div>
+    {{ chart | safe }}
+  </div>
+
+  <div class="cols">
+    <div>
+      <h2>Top customers</h2>
+      <table>
+        <thead><tr><th>Customer</th><th class="r">Revenue</th><th class="r">Share</th></tr></thead>
+        <tbody>
+          {% for c in m.top_customers %}<tr><td>{{ c.name }}</td><td class="r">{{ c.revenue | zar }}</td><td class="r">{{ c.share | pct0 }}</td></tr>
+          {% else %}<tr><td colspan="3" class="muted">No sales this month.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h2>Top products & services</h2>
+      <table>
+        <thead><tr><th>Item</th><th class="r">Revenue</th><th class="r">Share</th></tr></thead>
+        <tbody>
+          {% for p in m.top_products %}<tr><td>{{ p.name }}</td><td class="r">{{ p.revenue | zar }}</td><td class="r">{{ p.share | pct0 }}</td></tr>
+          {% else %}<tr><td colspan="3" class="muted">No sales this month.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <h2>Who owes you (at {{ end_label }})</h2>
+  <table>
+    <thead><tr><th class="r">Current</th><th class="r">1–30 days</th><th class="r">31–60 days</th><th class="r">61–90 days</th><th class="r">90+ days</th><th class="r">Total</th></tr></thead>
+    <tbody><tr>
+      <td class="r">{{ m.ageing.current | zar }}</td><td class="r">{{ m.ageing.d30 | zar }}</td><td class="r">{{ m.ageing.d60 | zar }}</td>
+      <td class="r">{{ m.ageing.d90 | zar }}</td><td class="r">{{ m.ageing.d120 | zar }}</td><td class="r"><strong>{{ m.outstanding | zar }}</strong></td>
+    </tr></tbody>
+  </table>
+  <p class="muted" style="font-size:8pt;margin-top:10px">Revenue excludes VAT and is net of credit notes. Invoiced and collected include VAT. Collection rate = collected ÷ invoiced this month. DSO (days sales outstanding) = amount owed ÷ the last 90 days' invoicing × 90.</p>
+</body>
+</html>

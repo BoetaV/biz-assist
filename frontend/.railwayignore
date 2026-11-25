@@ -1,0 +1,7 @@
+# Kept out of uploads and Docker builds: dependencies are installed in the image.
+node_modules/
+.next/
+coverage/
+*.tsbuildinfo
+.env
+.env.*

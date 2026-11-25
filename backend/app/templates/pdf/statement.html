@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>Statement · {{ customer.name }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 16mm 20mm;
+    @bottom-left { content: "{{ business.trading_name or business.name }} · Statement for {{ customer.name }}"; font: 8pt Inter, "Helvetica Neue", Arial, sans-serif; color: #64748B; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Inter, "Helvetica Neue", Arial, sans-serif; color: #64748B; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 9.5pt/1.45 Inter, "Helvetica Neue", Arial, sans-serif; color: #0F172A; font-variant-numeric: tabular-nums; }
+  @media screen {
+    html { background: #EEF2FB; }
+    body { max-width: 210mm; margin: 0 auto; padding: 14mm 14mm 18mm; background: #fff; min-height: 297mm; }
+  }
+  .bar { height: 4px; background: {{ accent }}; border-radius: 2px; margin-bottom: 18px; }
+  header { display: flex; justify-content: space-between; gap: 24px; }
+  .logo { max-width: 150px; max-height: 64px; object-fit: contain; display: block; margin-bottom: 8px; }
+  .supplier { font-size: 8.5pt; color: #475569; min-width: 0; }
+  .supplier strong { display: block; font-size: 11pt; color: #0F172A; }
+  .title { text-align: right; white-space: nowrap; flex-shrink: 0; }
+  .title h1 { margin: 0; font-size: 20pt; color: {{ accent }}; letter-spacing: -0.02em; }
+  .title .period { font-weight: 600; margin-top: 2px; }
+  .meta { display: flex; justify-content: space-between; gap: 24px; margin: 22px 0 16px; }
+  h2 { margin: 0 0 4px; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .08em; color: #64748B; font-weight: 600; }
+  .pre { white-space: pre-line; }
+  .due-box { text-align: right; }
+  .due-box .amount { font-size: 18pt; font-weight: 700; color: {{ accent }}; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .06em; color: #64748B; font-weight: 600; padding: 7px 6px; border-bottom: 1.5px solid #0F172A; }
+  td { padding: 7px 6px; border-bottom: 1px solid #E6EAF2; vertical-align: top; }
+  tr { page-break-inside: avoid; }
+  .r { text-align: right; white-space: nowrap; }
+  .muted { color: #64748B; }
+  .opening td, .closing td { font-weight: 600; background: #F6F8FC; }
+  .ageing { margin-top: 20px; page-break-inside: avoid; }
+  .ageing td, .ageing th { text-align: right; }
+  .ageing .overdue { color: #B91C1C; }
+  .box { margin-top: 20px; border: 1px solid #E6EAF2; border-radius: 8px; padding: 10px 12px; font-size: 8.5pt; page-break-inside: avoid; }
+  .box td { border: 0; padding: 0 10px 0 0; }
+</style>
+</head>
+<body>
+  <div class="bar"></div>
+  <header>
+    <div class="supplier">
+      {% if business.logo_url %}<img class="logo" src="{{ business.logo_url }}" alt="">{% endif %}
+      <strong>{{ business.trading_name or business.name }}</strong>
+      {% if business.address %}<span class="pre">{{ business.address }}</span><br>{% endif %}
+      {% if business.vat_registered and business.vat_no %}VAT no. {{ business.vat_no }}<br>{% endif %}
+      {% if business.phone %}{{ business.phone }}{% endif %}{% if business.phone and business.email %} · {% endif %}{% if business.email %}{{ business.email }}{% endif %}
+    </div>
+    <div class="title">
+      <h1>Statement</h1>
+      <div class="period">{{ st.start | date }} – {{ st.end | date }}</div>
+    </div>
+  </header>
+
+  <section class="meta">
+    <div>
+      <h2>Statement for</h2>
+      <strong>{{ customer.name }}</strong><br>
+      {% if customer.contact_person %}Attn: {{ customer.contact_person }}<br>{% endif %}
+      {% if customer.address %}<span class="pre">{{ customer.address }}</span><br>{% endif %}
+      {% if customer.vat_no %}VAT no. {{ customer.vat_no }}{% endif %}
+    </div>
+    <div class="due-box">
+      <h2>Balance at {{ st.end | date }}</h2>
+      <div class="amount">{{ st.closing_balance | zar }}</div>
+      {% if st.ageing.overdue > 0 %}<div class="muted">of which {{ st.ageing.overdue | zar }} is overdue</div>{% endif %}
+    </div>
+  </section>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:14%">Date</th>
+        <th style="width:16%">Reference</th>
+        <th>Details</th>
+        <th class="r">Debit</th>
+        <th class="r">Credit</th>
+        <th class="r">Balance</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="opening"><td>{{ st.start | date }}</td><td></td><td>Opening balance</td><td></td><td></td><td class="r">{{ st.opening_balance | zar }}</td></tr>
+      {% for ln in st.lines %}
+      <tr>
+        <td>{{ ln.date | date }}</td>
+        <td>{{ ln.reference }}</td>
+        <td>{{ ln.description }}</td>
+        <td class="r">{% if ln.debit %}{{ ln.debit | zar }}{% endif %}</td>
+        <td class="r">{% if ln.credit %}{{ ln.credit | zar }}{% endif %}</td>
+        <td class="r">{{ ln.balance | zar }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No transactions in this period.</td></tr>
+      {% endfor %}
+      <tr class="closing"><td>{{ st.end | date }}</td><td></td><td>Closing balance</td><td></td><td></td><td class="r">{{ st.closing_balance | zar }}</td></tr>
+    </tbody>
+  </table>
+
+  <table class="ageing">
+    <thead>
+      <tr><th>Current</th><th>1–30 days</th><th>31–60 days</th><th>61–90 days</th><th>90+ days</th><th>Total due</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>{{ st.ageing.current | zar }}</td>
+        <td class="{{ 'overdue' if st.ageing.d30 > 0 }}">{{ st.ageing.d30 | zar }}</td>
+        <td class="{{ 'overdue' if st.ageing.d60 > 0 }}">{{ st.ageing.d60 | zar }}</td>
+        <td class="{{ 'overdue' if st.ageing.d90 > 0 }}">{{ st.ageing.d90 | zar }}</td>
+        <td class="{{ 'overdue' if st.ageing.d120 > 0 }}">{{ st.ageing.d120 | zar }}</td>
+        <td><strong>{{ st.ageing.total | zar }}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+
+  {% if business.bank_details and st.closing_balance > 0 %}
+  <div class="box">
+    <h2>Pay by EFT</h2>
+    <table>
+      <tr><td class="muted">Bank</td><td>{{ business.bank_details.bank_name }}</td><td class="muted">Account no.</td><td>{{ business.bank_details.account_number }}</td></tr>
+      <tr><td class="muted">Account holder</td><td>{{ business.bank_details.account_holder }}</td><td class="muted">Branch code</td><td>{{ business.bank_details.branch_code }}</td></tr>
+    </table>
+    <p class="muted" style="margin:6px 0 0">Please use the invoice number as your payment reference.</p>
+  </div>
+  {% endif %}
+</body>
+</html>

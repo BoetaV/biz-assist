@@ -1,0 +1,8 @@
+<saved_products>
+{% for p in products %}- id={{ p.id }} | {{ p.name }} | per {{ p.unit }}
+{% else %}(none saved yet)
+{% endfor %}</saved_products>
+
+<job_description>
+{{ text }}
+</job_description>

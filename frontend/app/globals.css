@@ -1,0 +1,165 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens: CLAUDE.md §9. Components use the Tailwind names in @theme below,
+   never raw hex values. */
+:root {
+  --background: #eef2fb;
+  --surface: #ffffff;
+  --surface-muted: #f6f8fc;
+  --border: #e6eaf2;
+  --foreground: #0f172a;
+  --foreground-secondary: #475569;
+  --muted: #64748b;
+
+  --primary: #3b6ef6;
+  --primary-soft: #e8eefe;
+  /* #3B6EF6 behind white text is 4.4:1, just under AA for normal-size text.
+     Buttons, links and active nav text use this slightly deeper shade (5.5:1). */
+  --primary-strong: #2c5bd9;
+  --primary-foreground: #ffffff;
+
+  --success: #16a34a;
+  --success-soft: #dcfce7;
+  --success-text: #15803d;
+  --warning: #f59e0b;
+  --warning-soft: #fef3c7;
+  --warning-text: #b45309;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --danger-text: #b91c1c;
+
+  --chart-grid: #e6eaf2;
+  --chart-2: #a9bffb;
+
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.06), 0 4px 16px rgb(16 24 40 / 0.04);
+  --shadow-overlay: 0 8px 24px rgb(16 24 40 / 0.12), 0 24px 64px rgb(16 24 40 / 0.12);
+}
+
+.dark {
+  --background: #0b1120;
+  --surface: #111a2e;
+  --surface-muted: #16213a;
+  --border: #22304d;
+  --foreground: #e2e8f0;
+  --foreground-secondary: #a5b4cb;
+  --muted: #8b9ab3;
+
+  --primary: #5b87f8;
+  --primary-soft: #1c2a52;
+  --primary-strong: #7b9ffa;
+  --primary-foreground: #0b1120;
+
+  --success: #22c55e;
+  --success-soft: #0f2e1d;
+  --success-text: #4ade80;
+  --warning: #fbbf24;
+  --warning-soft: #33260a;
+  --warning-text: #fcd34d;
+  --danger: #f87171;
+  --danger-soft: #3a1416;
+  --danger-text: #fca5a5;
+
+  --chart-grid: #22304d;
+  --chart-2: #3a5197;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-overlay: 0 24px 64px rgb(0 0 0 / 0.5);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-foreground-secondary: var(--foreground-secondary);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-text: var(--success-text);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-text: var(--warning-text);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-text: var(--danger-text);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 16px;
+  --shadow-card: var(--shadow-card);
+  --shadow-overlay: var(--shadow-overlay);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+@utility money {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@utility card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@keyframes slide-up {
+  from {
+    transform: translateY(32px);
+    opacity: 0.6;
+  }
+}
+
+/* cmdk group headings */
+[cmdk-group-heading] {
+  padding: 8px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

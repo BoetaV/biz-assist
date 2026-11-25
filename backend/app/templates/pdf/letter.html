@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>{{ title }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 20mm 22mm;
+    @bottom-left { content: "{{ business.name }}{% if business.reg_no %} · Reg. {{ business.reg_no }}{% endif %}{% if business.vat_registered and business.vat_no %} · VAT {{ business.vat_no }}{% endif %}"; font: 8pt Inter, "Helvetica Neue", Arial, sans-serif; color: #64748B; }
+    @bottom-right { content: counter(page) " / " counter(pages); font: 8pt Inter, "Helvetica Neue", Arial, sans-serif; color: #64748B; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 10.5pt/1.6 Inter, "Helvetica Neue", Arial, sans-serif; color: #0F172A; }
+  @media screen {
+    html { background: #EEF2FB; }
+    body { max-width: 210mm; margin: 0 auto; padding: 16mm 18mm 20mm; background: #fff; min-height: 297mm; }
+  }
+  .bar { height: 4px; background: {{ accent }}; border-radius: 2px; margin-bottom: 16px; }
+  .letterhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 26px; }
+  .letterhead .name { font-size: 13pt; font-weight: 700; color: {{ accent }}; }
+  .letterhead .details { font-size: 8.5pt; color: #475569; line-height: 1.45; }
+  .logo { max-height: 56px; max-width: 150px; object-fit: contain; }
+  .pre { white-space: pre-line; }
+  .meta { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 22px; font-size: 10pt; }
+  h1.title { font-size: 15pt; margin: 0 0 14px; letter-spacing: -0.01em; }
+  .body h1 { font-size: 14pt; } .body h2 { font-size: 12pt; color: {{ accent }}; margin-top: 18px; } .body h3 { font-size: 11pt; }
+  .body p { margin: 0 0 10px; }
+  .body ul, .body ol { margin: 0 0 10px; padding-left: 20px; }
+  .body li { margin-bottom: 3px; }
+  .body table { border-collapse: collapse; width: 100%; margin: 8px 0 12px; font-size: 9.5pt; }
+  .body th, .body td { border: 1px solid #E6EAF2; padding: 5px 7px; text-align: left; }
+  .body th { background: #F6F8FC; }
+  .body h2, .body h3 { page-break-after: avoid; }
+</style>
+</head>
+<body>
+  <div class="bar"></div>
+  <div class="letterhead">
+    <div>
+      <div class="name">{{ business.trading_name or business.name }}</div>
+      <div class="details">
+        {% if business.address %}<span class="pre">{{ business.address }}</span><br>{% endif %}
+        {% if business.phone %}{{ business.phone }}{% endif %}{% if business.phone and business.email %} · {% endif %}{% if business.email %}{{ business.email }}{% endif %}
+      </div>
+    </div>
+    {% if business.logo_url %}<img class="logo" src="{{ business.logo_url }}" alt="">{% endif %}
+  </div>
+
+  <div class="meta">
+    <div>
+      {% if customer %}
+      <strong>{{ customer.name }}</strong><br>
+      {% if customer.contact_person %}Attn: {{ customer.contact_person }}<br>{% endif %}
+      {% if customer.address %}<span class="pre">{{ customer.address }}</span>{% endif %}
+      {% endif %}
+    </div>
+    <div>{{ date_label }}</div>
+  </div>
+
+  {% if title %}<h1 class="title">{{ title }}</h1>{% endif %}
+  <div class="body">{{ body | safe }}</div>
+</body>
+</html>

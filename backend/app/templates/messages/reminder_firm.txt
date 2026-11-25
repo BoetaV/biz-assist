@@ -1,0 +1,5 @@
+Hi {{ first_name }}, invoice {{ number }} from {{ business_name }} for {{ balance }} is now {{ days_overdue }} days overdue (due {{ due_date }}).
+{% if bank %}
+Please pay by EFT to {{ bank.bank_name }}, account {{ bank.account_number }} (branch {{ bank.branch_code }}), reference {{ number }}.
+{% endif %}
+If there's a problem with the invoice, just reply and we'll sort it out.

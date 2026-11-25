@@ -1,0 +1,6 @@
+Hi {{ first_name }}, invoice {{ number }} from {{ business_name }} for {{ balance }} is {{ days_overdue }} days overdue. This is our final reminder before we put further work on hold.
+{% if bank %}
+Please pay today by EFT to {{ bank.bank_name }}, account {{ bank.account_number }} (branch {{ bank.branch_code }}), reference {{ number }}, or reply to arrange a payment plan.
+{% else %}
+Please pay today, or reply to arrange a payment plan.
+{% endif %}
