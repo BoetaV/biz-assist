@@ -42,6 +42,9 @@ export function LoginForm() {
         <Field label="Password" htmlFor="password" error={errors.password?.message}>
           <Input {...register("password")} {...fieldA11y("password", errors.password?.message)} type="password" autoComplete="current-password" />
         </Field>
+        <Link href="/forgot-password" className="-mt-2 self-end rounded-md text-sm font-medium text-primary-strong hover:underline">
+          Forgot password?
+        </Link>
 
         {login.error && (
           <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger-text">

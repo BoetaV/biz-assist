@@ -209,6 +209,14 @@ export const registerSchema = z.object({
   password: z.string().min(8, "At least 8 characters").max(128),
 });
 
+export const newPasswordSchema = z
+  .object({
+    password: z.string().min(8, "At least 8 characters").max(128),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "The passwords don't match" });
+export type NewPasswordValues = z.infer<typeof newPasswordSchema>;
+
 export type User = z.infer<typeof userSchema>;
 export type Me = z.infer<typeof meSchema>;
 export type Business = z.infer<typeof businessSchema>;

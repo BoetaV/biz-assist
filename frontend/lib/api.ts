@@ -221,6 +221,12 @@ export const api = {
     register: (v: RegisterValues) =>
       request("/auth/register", userSchema, { method: "POST", body: v }),
     logout: () => request("/auth/logout", null, { method: "POST" }),
+    forgotPassword: (email: string) =>
+      request("/auth/forgot-password", null, { method: "POST", body: { email } }),
+    resetPassword: (token: string, password: string) =>
+      request("/auth/reset-password", userSchema, { method: "POST", body: { token, password } }),
+    changePassword: (current_password: string, new_password: string) =>
+      request("/auth/change-password", null, { method: "POST", body: { current_password, new_password } }),
   },
   business: {
     list: () => request("/businesses", businessSummarySchema.array()),

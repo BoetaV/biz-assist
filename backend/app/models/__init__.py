@@ -33,7 +33,7 @@ from app.models.reminder import (
 )
 from app.models.report import AiUsage, MonthlyReport
 from app.models.team import Invitation
-from app.models.user import User
+from app.models.user import PasswordReset, User
 from app.models.whatsapp import WaDirection, WaKind, WaStatus, WhatsAppMessage
 
 __all__ = [
@@ -58,6 +58,7 @@ __all__ = [
     "Membership",
     "MembershipRole",
     "MonthlyReport",
+    "PasswordReset",
     "Payment",
     "PaymentAccount",
     "PaymentLink",

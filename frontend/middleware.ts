@@ -3,12 +3,13 @@ import { NextResponse, type NextRequest } from "next/server";
 // `ba_session` is a non-secret hint set by the API next to the httpOnly tokens. It only decides
 // which screen to show; every API call is still authenticated by the real tokens.
 const SESSION_HINT = "ba_session";
-const AUTH_PAGES = ["/login", "/register"];
+const AUTH_PAGES = ["/login", "/register", "/forgot-password"];
 // Customer-facing document links (signed token in the URL, no login).
 // and team invitations (the page itself asks the visitor to sign in or sign up).
 const PUBLIC_PREFIXES = ["/d/", "/invite/"];
 // Marketing and legal pages: anyone may read them.
-const PUBLIC_PAGES = ["/privacy"];
+// The reset link works whether or not this browser is signed in.
+const PUBLIC_PAGES = ["/privacy", "/reset-password"];
 
 export function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

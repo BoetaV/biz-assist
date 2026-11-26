@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     payfast_sandbox_base: str = "https://sandbox.payfast.co.za"
     payfast_api_base: str = "https://api.payfast.co.za"
 
+    # Email (password resets now; reminders and reports later). Resend when a key is set;
+    # without one, development logs the message instead of sending it.
+    resend_api_key: str = ""
+    email_from: str = "Biz-Assist <onboarding@resend.dev>"
+    resend_api_base: str = "https://api.resend.com"
+
     # Subscription billing for Biz-Assist itself (milestone 9): the platform's own PayFast
     # merchant account, which collects the monthly plan fee. Empty = upgrades switched off.
     payfast_merchant_id: str = ""
@@ -100,6 +106,10 @@ class Settings(BaseSettings):
     @property
     def whatsapp_enabled(self) -> bool:
         return bool(self.whatsapp_token and self.whatsapp_phone_number_id)
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.resend_api_key)
 
     @property
     def billing_enabled(self) -> bool:

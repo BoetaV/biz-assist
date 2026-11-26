@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.db import get_session
-from app.core.security import ACCESS_COOKIE, decode_token
+from app.core.security import ACCESS_COOKIE, decode_claims
 from app.models import Business, Membership, MembershipRole, User
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -38,11 +38,11 @@ async def get_current_user(request: Request, session: SessionDep) -> User:
     if not token:
         raise _UNAUTHORIZED
     try:
-        user_id = decode_token(token, "access")
+        user_id, version = decode_claims(token, "access")
     except jwt.InvalidTokenError:
         raise _UNAUTHORIZED from None
     user = await session.get(User, user_id)
-    if user is None:
+    if user is None or version != user.session_version:  # signed out by a password change
         raise _UNAUTHORIZED
     return user
 

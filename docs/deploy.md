@@ -18,10 +18,33 @@ Only `frontend` gets a public domain. The browser talks only to the frontend, wh
 `/api/v1/*` and `/media/*` to the backend over Railway's private network. That keeps the
 auth cookies first-party.
 
+## Auto-deploy from GitHub
+
+| Environment | Web address | `ENVIRONMENT` |
+|---|---|---|
+| development | https://frontend-development-39eb6d62.up.railway.app | `staging` |
+| production | https://frontend-production-5d89d12a.up.railway.app | `production` |
+
+Both environments build from `BoetaV/biz-assist`, branch `main`, on every push:
+
+| Service | Root directory | Watch pattern |
+|---|---|---|
+| backend | `/backend` | `/backend/**` |
+| worker | `/backend` | `/backend/**` |
+| frontend | `/frontend` | `/frontend/**` |
+
+Don't use the dashboard's "Deploy from GitHub repo" button for this repo: it creates one
+service at the repo root, which Railway can't build (three apps in subfolders). Production was
+created as a duplicate of development (`railway environment new production --duplicate development`),
+then given its own `JWT_SECRET`, `SECRETS_KEY`, domain, `FRONTEND_URL` and `CORS_ORIGINS`.
+Each environment has its own Postgres and Redis.
+
 ## Deploying from this folder
 
-`scripts/deploy.sh [development|production]` uploads and builds the API, worker and web app in
-that order and prints each deployment's status. Lessons from the first deploy (25 Nov 2026):
+`scripts/deploy.sh [development|production]` uploads the repo and builds the API, worker and
+web app in that order, then prints each deployment's status. Since the services have root
+directories, upload the **repo root** (`railway up --service <name>` from the top folder);
+uploading `./backend` with `--path-as-root` now fails with "Root directory not found". Lessons from the first deploy (25 Nov 2026):
 
 - Uploads with `railway up --path-as-root` did **not** apply the `railway.json` files, so the
   settings are set on each service instead (Settings → Deploy, or `serviceInstanceUpdate`):
@@ -47,6 +70,7 @@ that order and prints each deployment's status. Lessons from the first deploy (2
 | `FRONTEND_URL` | `https://app.your-domain.co.za` |
 | `CORS_ORIGINS` | `["https://app.your-domain.co.za"]` |
 | `ANTHROPIC_API_KEY` | AI features |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Password reset emails. `EMAIL_FROM` must use a domain verified in Resend |
 | `WHATSAPP_*` | see `.env.example`; webhook URL `https://<frontend>/api/v1/webhooks/whatsapp` |
 | `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY`, `PAYFAST_PASSPHRASE` | the platform's PayFast account (plan billing) |
 | `R2_*` | **required in production**: Railway's disk is wiped on every deploy, so logos must live in R2 |

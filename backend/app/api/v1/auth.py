@@ -6,12 +6,21 @@ from app.core.deps import CurrentUser, SessionDep
 from app.core.security import (
     REFRESH_COOKIE,
     clear_auth_cookies,
-    decode_token,
+    decode_claims,
     set_auth_cookies,
 )
 from app.models import User
-from app.schemas.auth import LoginIn, MeOut, RegisterIn, UserOut
+from app.schemas.auth import (
+    ChangePasswordIn,
+    ForgotPasswordIn,
+    LoginIn,
+    MeOut,
+    RegisterIn,
+    ResetPasswordIn,
+    UserOut,
+)
 from app.services import auth as auth_service
+from app.services import passwords
 from app.services.business import list_user_businesses
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -25,7 +34,7 @@ async def register(data: RegisterIn, response: Response, session: SessionDep) ->
         raise HTTPException(
             status.HTTP_409_CONFLICT, "An account with this email already exists"
         ) from None
-    set_auth_cookies(response, user.id)
+    set_auth_cookies(response, user.id, user.session_version)
     return user
 
 
@@ -34,7 +43,7 @@ async def login(data: LoginIn, response: Response, session: SessionDep) -> User:
     user = await auth_service.authenticate(session, data.email, data.password)
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Incorrect email or password")
-    set_auth_cookies(response, user.id)
+    set_auth_cookies(response, user.id, user.session_version)
     return user
 
 
@@ -52,12 +61,13 @@ async def refresh(request: Request, response: Response, session: SessionDep) -> 
     if not token:
         return _session_expired()
     try:
-        user_id = decode_token(token, "refresh")
+        user_id, version = decode_claims(token, "refresh")
     except jwt.InvalidTokenError:
         return _session_expired()
-    if await session.get(User, user_id) is None:
+    user = await session.get(User, user_id)
+    if user is None or version != user.session_version:
         return _session_expired()
-    set_auth_cookies(response, user_id)
+    set_auth_cookies(response, user.id, user.session_version)
     return None
 
 
@@ -72,3 +82,35 @@ async def me(user: CurrentUser, session: SessionDep) -> MeOut:
         user=UserOut.model_validate(user),
         businesses=await list_user_businesses(session, user),
     )
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(data: ForgotPasswordIn, session: SessionDep) -> dict[str, str]:
+    """Always the same answer, whether or not the email has an account."""
+    await passwords.request_reset(session, data.email)
+    return {"detail": "If that email has an account, a reset link is on its way."}
+
+
+@router.post("/reset-password", response_model=UserOut)
+async def reset_password(data: ResetPasswordIn, response: Response, session: SessionDep) -> User:
+    try:
+        user = await passwords.reset_password(session, data.token, data.password)
+    except passwords.PasswordError as exc:
+        raise HTTPException(exc.status_code, exc.message) from None
+    set_auth_cookies(
+        response, user.id, user.session_version
+    )  # signed straight in; every other session is signed out
+    return user
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_password(
+    data: ChangePasswordIn, user: CurrentUser, response: Response, session: SessionDep
+) -> None:
+    try:
+        await passwords.change_password(session, user, data.current_password, data.new_password)
+    except passwords.PasswordError as exc:
+        raise HTTPException(exc.status_code, exc.message) from None
+    set_auth_cookies(
+        response, user.id, user.session_version
+    )  # this device stays signed in; others are signed out

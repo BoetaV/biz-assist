@@ -2,6 +2,7 @@
 
 import { PlanSummaryCard } from "@/components/billing/PlanSummaryCard";
 import { TeamSummaryCard } from "@/components/team/TeamSummaryCard";
+import { AccountCard } from "@/components/business/AccountCard";
 import { BusinessProfileForm } from "@/components/business/BusinessProfileForm";
 import { PaymentsSettingsCard } from "@/components/business/PaymentsSettingsCard";
 import { ReminderRulesCard } from "@/components/business/ReminderRulesCard";
@@ -21,6 +22,7 @@ export default function SettingsPage() {
           <PlanSummaryCard />
           <TeamSummaryCard />
         </div>
+        <AccountCard />
         <PaymentsSettingsCard canEdit={canEdit} />
         <WhatsAppSettingsCard canEdit={canEdit} />
         <ReminderRulesCard canEdit={canEdit} />

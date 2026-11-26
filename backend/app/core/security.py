@@ -33,7 +33,7 @@ def verify_password(password: str, password_hash: str | None) -> bool:
     return _hasher.verify(password, password_hash)
 
 
-def create_token(user_id: uuid.UUID, token_type: TokenType) -> str:
+def create_token(user_id: uuid.UUID, token_type: TokenType, version: int = 0) -> str:
     settings = get_settings()
     now = datetime.now(UTC)
     ttl = (
@@ -47,12 +47,18 @@ def create_token(user_id: uuid.UUID, token_type: TokenType) -> str:
         "iat": now,
         "exp": now + ttl,
         "jti": uuid.uuid4().hex,
+        "ver": version,
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
 def decode_token(token: str, expected_type: TokenType) -> uuid.UUID:
     """Return the user id in the token, or raise jwt.InvalidTokenError."""
+    return decode_claims(token, expected_type)[0]
+
+
+def decode_claims(token: str, expected_type: TokenType) -> tuple[uuid.UUID, int]:
+    """(user id, session version), or raise jwt.InvalidTokenError."""
     settings = get_settings()
     payload = jwt.decode(
         token,
@@ -63,19 +69,19 @@ def decode_token(token: str, expected_type: TokenType) -> uuid.UUID:
     if payload.get("typ") != expected_type:
         raise jwt.InvalidTokenError("wrong token type")
     try:
-        return uuid.UUID(payload["sub"])
-    except ValueError as exc:
+        return uuid.UUID(payload["sub"]), int(payload.get("ver", 0))
+    except (ValueError, TypeError) as exc:
         raise jwt.InvalidTokenError("bad subject") from exc
 
 
-def set_auth_cookies(response: Response, user_id: uuid.UUID) -> None:
+def set_auth_cookies(response: Response, user_id: uuid.UUID, version: int = 0) -> None:
     settings = get_settings()
     secure = settings.cookie_secure
     access_age = settings.access_token_ttl_minutes * 60
     refresh_age = settings.refresh_token_ttl_days * 86400
     response.set_cookie(
         ACCESS_COOKIE,
-        create_token(user_id, "access"),
+        create_token(user_id, "access", version),
         max_age=access_age,
         httponly=True,
         secure=secure,
@@ -84,7 +90,7 @@ def set_auth_cookies(response: Response, user_id: uuid.UUID) -> None:
     )
     response.set_cookie(
         REFRESH_COOKIE,
-        create_token(user_id, "refresh"),
+        create_token(user_id, "refresh", version),
         max_age=refresh_age,
         httponly=True,
         secure=secure,
