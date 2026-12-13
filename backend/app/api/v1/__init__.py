@@ -10,6 +10,7 @@ from app.api.v1 import (
     credit_notes,
     customers,
     debtors,
+    deliveries,
     invoices,
     payments,
     products,
@@ -40,3 +41,4 @@ api_router.include_router(billing.router)
 api_router.include_router(team.router)
 api_router.include_router(bank.router)
 api_router.include_router(accounting.router)
+api_router.include_router(deliveries.router)

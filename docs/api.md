@@ -244,6 +244,21 @@ Owner, admin and accountant. Periods up to a year.
 | GET | `/accounting/vat?start=&end=` | Output VAT on the invoice basis: `{supplies, credits: [{rate, net, vat, gross}], standard_rated_net, zero_rated_net, output_vat, invoice_count, credit_note_count, vat_registered}`. Drafts and void invoices excluded |
 | GET | `/accounting/export/{invoices\|invoice-lines\|credit-notes\|payments\|customers}?start=&end=` | CSV (UTF-8 with BOM for Excel). Text cells that start like a formula are prefixed with `'` |
 
+## Deliveries & orders (milestones 13-14)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/invoices/{id}/delivery-notes` | `{lines: [{document_line_id, qty}]?, deliver_to?, instructions?}`. Without `lines`: everything left. Never more than is left |
+| GET | `/delivery-notes?status=all\|waiting\|delivered\|attention&q=` · `/delivery-notes/{id}` · `/{id}/pdf` · `/{id}/files/{file_id}` | Files are private, `no-store` |
+| POST | `/delivery-notes/{id}/dispatch` · `/cancel` · `/record` · `/resolve` · `/send` | `record`: office entry, or confirming quantities on a photo. `send`: WhatsApp template `delivery_note_sent` |
+| GET | `/invoices/{id}/order` | `{state: not_tracked\|open\|needs_attention\|closed, delivery, settled, notes, remaining, shortfall, credit_total}` |
+| POST | `/invoices/{id}/order/credit-shortfall` | owner/admin. Issues the drafted credit note for goods not delivered. 409 on a paid invoice (needs a refund) |
+| GET | `/attention` | Everything a person must decide |
+| GET | `/public/deliveries/{token}` | No session. Goods only: no prices or phone numbers; address hidden once delivered |
+| POST | `/public/deliveries/{token}/sign` | multipart: `data` (JSON), `signature`, `photos` (up to 4). Works once |
+
+**Photos on WhatsApp:** any inbound image is checked for a delivery-note QR code by the worker. A valid code attaches it (even from an unknown number), marks the note delivered and sets `needs_check`. **Templates to submit to Meta:** `delivery_note_sent` (document header, 4 variables) and `delivery_confirmation` (4 variables, quick replies "Received" and "Problem").
+
 ## Errors
 
 FastAPI's standard shape: `{"detail": "message"}`, or for 422 validation errors `{"detail": [{loc, msg, type}]}`. `ApiError.userMessage` in `frontend/lib/api.ts` turns both into one readable line.

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>Delivery note {{ note.number }}</title>
+<style>
+  @page { size: A4; margin: 14mm 16mm 16mm;
+    @bottom-left { content: "Delivery note {{ note.number }}"; font: 8pt Inter, Arial, sans-serif; color: #64748B; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Inter, Arial, sans-serif; color: #64748B; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 9.5pt/1.45 Inter, "Helvetica Neue", Arial, sans-serif; color: #0F172A; font-variant-numeric: tabular-nums; }
+  .bar { height: 4px; background: {{ accent }}; border-radius: 2px; margin-bottom: 16px; }
+  header { display: flex; justify-content: space-between; gap: 20px; }
+  .logo { max-width: 150px; max-height: 60px; object-fit: contain; display: block; margin-bottom: 8px; }
+  .supplier { font-size: 8.5pt; color: #475569; }
+  .supplier strong { display: block; font-size: 11pt; color: #0F172A; }
+  .pre { white-space: pre-line; }
+  .right { display: flex; gap: 16px; text-align: right; flex-shrink: 0; }
+  h1 { margin: 0; font-size: 19pt; letter-spacing: -0.02em; color: {{ accent }}; white-space: nowrap; }
+  .num { font-size: 11pt; font-weight: 600; }
+  .qr svg { width: 36mm; height: 36mm; display: block; }
+  .qr p { margin: 0; width: 36mm; font-size: 7pt; text-align: center; color: #475569; }
+  h2 { margin: 0 0 3px; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .08em; color: #64748B; font-weight: 600; }
+  .meta { display: flex; gap: 24px; margin: 14px 0; }
+  .meta > div { flex: 1; font-size: 9pt; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .06em; color: #64748B; padding: 7px 6px; border-bottom: 1.5px solid #0F172A; }
+  td { padding: 9px 6px; border-bottom: 1px solid #E6EAF2; vertical-align: top; }
+  tr { page-break-inside: avoid; }
+  .r { text-align: right; white-space: nowrap; }
+  .write { width: 32mm; border-left: 1px solid #CBD5E1; }
+  .sign { display: flex; gap: 18px; margin-top: 50px; page-break-inside: avoid; }
+  .sign div { flex: 1; border-top: 1px solid #0F172A; padding-top: 4px; font-size: 8pt; color: #475569; }
+  .box { margin-top: 18px; padding: 10px 12px; border: 1px solid #E6EAF2; border-radius: 8px; font-size: 8.5pt; page-break-inside: avoid; }
+  .done { background: #DCFCE7; border-color: #DCFCE7; font-size: 9pt; }
+</style>
+</head>
+<body>
+  <div class="bar"></div>
+  <header>
+    <div class="supplier">
+      {% if business.logo_url %}<img class="logo" src="{{ business.logo_url }}" alt="">{% endif %}
+      <strong>{{ business.trading_name or business.name }}</strong>
+      {% if business.address %}<span class="pre">{{ business.address }}</span><br>{% endif %}
+      {{ business.phone or "" }}
+    </div>
+    <div class="right">
+      <div><h1>Delivery Note</h1><div class="num">{{ note.number }}</div></div>
+      <div class="qr">{{ qr }}<p>Scan to sign on a phone</p></div>
+    </div>
+  </header>
+  <section class="meta">
+    <div><h2>Deliver to</h2><strong>{{ note.customer.name }}</strong><br>
+      {% if note.customer.contact_person %}Attn: {{ note.customer.contact_person }}<br>{% endif %}
+      {% if note.deliver_to %}<span class="pre">{{ note.deliver_to }}</span>{% endif %}</div>
+    <div><h2>Details</h2>Date: {{ note.issue_date | date }}<br>Invoice: {{ note.invoice.number }}
+      {% if note.instructions %}<br><span class="pre">{{ note.instructions }}</span>{% endif %}</div>
+  </section>
+  <table>
+    <thead><tr><th>Description</th><th class="r">Qty</th><th class="r write">Received</th></tr></thead>
+    <tbody>
+    {% for ln in note.lines %}
+      <tr><td><span class="pre">{{ ln.description }}</span></td>
+        <td class="r">{{ ln.qty_ordered | qty }}{% if ln.unit and ln.unit != "each" %} {{ ln.unit }}{% endif %}</td>
+        <td class="r write">{% if ln.qty_delivered is not none and not note.needs_check %}{{ ln.qty_delivered | qty }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if delivered_on %}
+  <div class="box done">Delivery recorded on {{ delivered_on | date }}{% if note.signed_by_name %}, signed by {{ note.signed_by_name }}{% endif %}.</div>
+  {% else %}
+  <div class="sign"><div>Received by (name)</div><div>Signature</div><div>Date and time</div></div>
+  <div class="box"><strong>Driver:</strong> ask the customer to check the goods and write the quantity received.
+    Then scan the code and let them sign on your phone, or lay this page flat and photograph all of it, code
+    included, and send the photo {% if wa_number %}on WhatsApp to <strong>{{ wa_number }}</strong>{% else %}to the office{% endif %}.</div>
+  {% endif %}
+</body>
+</html>

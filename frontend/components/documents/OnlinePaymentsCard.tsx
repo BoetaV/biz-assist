@@ -31,7 +31,7 @@ export function OnlinePaymentsCard({ invoiceId, canResolve }: { invoiceId: strin
     mutationFn: api.payments.resolve,
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.paymentLinks(invoiceId) });
-      void qc.invalidateQueries({ queryKey: queryKeys.paymentAttention });
+      void qc.invalidateQueries({ queryKey: queryKeys.attention });
       toast("Marked as dealt with");
     },
     onError: (e) => toast(e instanceof ApiError ? e.userMessage : "Couldn't update", "error"),

@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     payfast_sandbox_base: str = "https://sandbox.payfast.co.za"
     payfast_api_base: str = "https://api.payfast.co.za"
 
+    # Signs the QR codes on delivery notes. Falls back to JWT_SECRET; set it before printing
+    # notes in production so a JWT_SECRET change never kills codes already on paper.
+    qr_signing_secret: str = ""
+
     # Email (password resets now; reminders and reports later). Resend when a key is set;
     # without one, development logs the message instead of sending it.
     resend_api_key: str = ""

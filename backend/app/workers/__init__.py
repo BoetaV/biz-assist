@@ -54,8 +54,29 @@ async def send_whatsapp(ctx: dict[str, Any], message_id: str) -> str:
             raise Retry(defer=30 * ctx["job_try"]) from None
 
 
+async def delivery_photo(
+    ctx: dict[str, Any], media_id: str, wa_message_id: str, phone: str, known: bool
+) -> str:
+    """Read a photo from WhatsApp: is it a signed delivery note? (milestone 13)"""
+    async with SessionLocal() as session:
+        try:
+            return await whatsapp.process_photo(
+                session, whatsapp.PhotoJob(media_id, wa_message_id, phone, known)
+            )
+        except whatsapp.TransientSendError:
+            if ctx["job_try"] >= whatsapp.MAX_TRIES:
+                return "unavailable"
+            raise Retry(defer=30 * ctx["job_try"]) from None
+
+
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping, plan_reminders, monthly_reports, send_whatsapp]
+    functions: ClassVar[list[Any]] = [
+        ping,
+        plan_reminders,
+        monthly_reports,
+        send_whatsapp,
+        delivery_photo,
+    ]
     max_tries = whatsapp.MAX_TRIES
     # 06:00 UTC = 08:00 Johannesburg: reminders are ready when the owner starts the day.
     cron_jobs: ClassVar[list[Any]] = [

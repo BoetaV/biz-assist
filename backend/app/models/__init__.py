@@ -5,6 +5,12 @@ from app.models.base import Base
 from app.models.billing import BillingEvent
 from app.models.business import Business, Membership, MembershipRole
 from app.models.customer import Customer
+from app.models.delivery import (
+    DeliveryFile,
+    DeliveryNote,
+    DeliveryNoteLine,
+    DeliveryStatus,
+)
 from app.models.document import (
     CreditNote,
     DocumentKind,
@@ -49,6 +55,10 @@ __all__ = [
     "Business",
     "CreditNote",
     "Customer",
+    "DeliveryFile",
+    "DeliveryNote",
+    "DeliveryNoteLine",
+    "DeliveryStatus",
     "DocumentKind",
     "DocumentLine",
     "DocumentSequence",

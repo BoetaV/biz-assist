@@ -12,6 +12,7 @@ import {
   Receipt,
   Settings,
   Sparkles,
+  Truck,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -29,6 +30,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { href: "/quotes", label: "Quotes", icon: FileText },
       { href: "/invoices", label: "Invoices", icon: Receipt },
+      { href: "/deliveries", label: "Deliveries", icon: Truck },
       { href: "/debtors", label: "Debtors", icon: HandCoins },
       { href: "/bank", label: "Bank", icon: Landmark, roles: DOERS },
       { href: "/customers", label: "Customers", icon: Users },

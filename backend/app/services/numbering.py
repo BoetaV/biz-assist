@@ -39,5 +39,6 @@ async def next_number(session: AsyncSession, business: Business, kind: DocumentK
         DocumentKind.invoice: business.invoice_prefix,
         DocumentKind.quote: business.quote_prefix,
         DocumentKind.credit_note: business.credit_note_prefix,
+        DocumentKind.delivery_note: "DN",
     }[kind]
     return format_number(prefix, value)

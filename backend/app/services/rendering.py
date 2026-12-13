@@ -1,6 +1,7 @@
 """Render quotes and invoices to HTML (live preview) and PDF (WeasyPrint), from one template."""
 
 import asyncio
+from datetime import UTC
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlparse
@@ -184,6 +185,28 @@ def render_statement_html(business: Business, customer: Any, statement: Any) -> 
 
 async def render_statement_pdf(business: Business, customer: Any, statement: Any) -> bytes:
     html = render_statement_html(business, customer, statement)
+    return await asyncio.to_thread(_write_pdf, html)
+
+
+async def render_delivery_pdf(business: Business, note: Any) -> bytes:
+    from zoneinfo import ZoneInfo
+
+    from markupsafe import Markup
+
+    from app.services.delivery_qr import qr_svg
+
+    settings = get_settings()
+    at = note.delivered_at
+    if at is not None:
+        at = (at if at.tzinfo else at.replace(tzinfo=UTC)).astimezone(ZoneInfo(settings.timezone))
+    html = _env.get_template("delivery_note.html").render(
+        business=business,
+        note=note,
+        accent=business.brand_color or "#3B6EF6",
+        qr=Markup(qr_svg(note.id)),  # noqa: S704 - our own SVG, no user input in it
+        delivered_on=at.date() if at else None,
+        wa_number=settings.whatsapp_display_number if settings.whatsapp_enabled else None,
+    )
     return await asyncio.to_thread(_write_pdf, html)
 
 

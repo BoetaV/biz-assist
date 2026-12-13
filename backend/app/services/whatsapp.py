@@ -30,6 +30,7 @@ from app.integrations import whatsapp as wa
 from app.models import (
     Business,
     Customer,
+    DeliveryNote,
     Invoice,
     InvoiceStatus,
     Membership,
@@ -48,9 +49,16 @@ from app.models import (
     WhatsAppMessage,
 )
 from app.models.whatsapp import STATUS_RANK
-from app.services import audit, payments, plans, rendering, share_links
+from app.services import audit, deliveries, payments, plans, rendering, share_links
 from app.services.debtors import default_period, statement_for
-from app.services.documents import invoice_query_for, quote_query_for, today_sa
+from app.services.delivery_qr import BadImageError, find_note_id, make_token, parse_token
+from app.services.documents import (
+    DocumentError,
+    NotFoundError,
+    invoice_query_for,
+    quote_query_for,
+    today_sa,
+)
 from app.services.formatting import format_date, format_zar
 from app.services.parsing import normalize_phone
 
@@ -72,6 +80,7 @@ class Template:
     body: str  # exactly as submitted to Meta; {{n}} are the parameters
     header_document: bool
     button: str | None  # label of the URL button whose suffix is the share token
+    quick_replies: tuple[str, ...] = ()
     category: str = "UTILITY"
 
     def render(self, params: list[str]) -> str:
@@ -118,6 +127,21 @@ TEMPLATES: dict[str, Template] = {
             "Reply here if you have any questions.",
             header_document=True,
             button="View statement",
+        ),
+        Template(
+            "delivery_note_sent",
+            "Hi {{1}}, your delivery from {{2}} is on its way. Delivery note {{3}} for invoice "
+            "{{4}} is attached. Please check the goods when they arrive.",
+            header_document=True,
+            button=None,
+        ),
+        Template(
+            "delivery_confirmation",
+            "Hi {{1}}, {{2}} has marked delivery {{3}} (invoice {{4}}) as delivered. Did you "
+            "receive everything in good order?",
+            header_document=False,
+            button=None,
+            quick_replies=("Received", "Problem"),
         ),
         Template(
             "monthly_report",
@@ -324,6 +348,78 @@ async def queue_invoice(
     return await _save(session, msg, user_id)
 
 
+async def queue_delivery_note(
+    session: AsyncSession, business: Business, note: DeliveryNote, user_id: uuid.UUID | None
+) -> WhatsAppMessage:
+    if note.status not in deliveries.WAITING:
+        raise WhatsAppSendError("This delivery has already been made or cancelled.")
+    phone, window = await check_recipient(session, business.id, note.customer)
+    params = [
+        first_name(note.customer),
+        _biz_name(business),
+        note.number,
+        note.invoice.number or "",
+    ]
+    msg = _message(
+        business.id,
+        note.customer,
+        phone,
+        user_id,
+        window=window,
+        template=TEMPLATES["delivery_note_sent"],
+        params=params,
+        doc_type="delivery_note",
+        doc_id=note.id,
+        doc_label=note.number,
+    )
+    return await _save(session, msg, user_id)
+
+
+async def ask_customer_to_confirm(
+    session: AsyncSession, business_id: uuid.UUID, note_id: uuid.UUID
+) -> uuid.UUID | None:
+    """Ask once whether everything arrived. Quietly does nothing when we may not message them:
+    the delivery itself is already recorded and must not fail because of this."""
+    business = await session.get(Business, business_id)
+    note = await deliveries.get_note(session, business_id, note_id)
+    asked = await session.scalar(
+        select(WhatsAppMessage.id)
+        .where(
+            WhatsAppMessage.business_id == business_id,
+            WhatsAppMessage.doc_type == "delivery_confirmation",
+            WhatsAppMessage.doc_id == note.id,
+        )
+        .limit(1)
+    )
+    if business is None or asked is not None or note.status not in deliveries.DONE:
+        return None
+    try:
+        phone, _ = await check_recipient(session, business_id, note.customer)
+        # Always the template, even inside the 24-hour window: it has the two buttons.
+        msg = _message(
+            business_id,
+            note.customer,
+            phone,
+            None,
+            window=False,
+            template=TEMPLATES["delivery_confirmation"],
+            params=[
+                first_name(note.customer),
+                _biz_name(business),
+                note.number,
+                note.invoice.number or "",
+            ],
+            doc_type="delivery_confirmation",
+            doc_id=note.id,
+            doc_label=note.number,
+            extra={"quick_replies": [f"dn:{w}:{make_token(note.id)}" for w in ("ok", "problem")]},
+        )
+        return (await _save(session, msg, None)).id
+    except (WhatsAppSendError, plans.PlanLimitError) as exc:
+        log.info("Delivery confirmation for %s not sent: %s", note.id, type(exc).__name__)
+        return None
+
+
 async def queue_quote(
     session: AsyncSession, business: Business, quote: Quote, user_id: uuid.UUID | None
 ) -> WhatsAppMessage:
@@ -528,6 +624,9 @@ async def _render_pdf(
         return await rendering.render_pdf("quote", business, q), rendering.pdf_filename(
             "quote", business, q
         )
+    if msg.doc_type == "delivery_note":
+        note = await deliveries.get_note(session, business.id, msg.doc_id or uuid.uuid4())
+        return await rendering.render_delivery_pdf(business, note), f"{note.number}.pdf"
     if msg.doc_type == "statement":
         customer = (
             await session.execute(
@@ -575,7 +674,7 @@ async def deliver(
             wa_id = await wa.send_text(msg.phone, msg.body)
         else:
             document = None
-            if msg.doc_type and msg.doc_type != "receipt":
+            if msg.doc_type and msg.doc_type not in ("receipt", "delivery_confirmation"):
                 pdf, filename = await _render_pdf(session, business, msg)
                 document = (await wa.upload_media(pdf, filename), filename)
             if msg.kind is WaKind.document and document:
@@ -588,6 +687,7 @@ async def deliver(
                     list(msg.params.get("body") or []),
                     document=document if template.header_document else None,
                     button_param=msg.params.get("button") if template.button else None,
+                    quick_replies=msg.params.get("quick_replies"),
                 )
     except wa.WhatsAppError as exc:
         if exc.transient and not final_attempt:
@@ -634,22 +734,33 @@ async def _deliver_in_process(message_id: uuid.UUID) -> None:
             return
 
 
+async def _get_pool() -> Any:
+    global _pool
+    if _pool is None:
+        from arq import create_pool
+        from arq.connections import RedisSettings
+
+        settings = RedisSettings.from_dsn(get_settings().redis_url)
+        settings.conn_retries = 0
+        settings.conn_timeout = 2
+        _pool = await create_pool(settings)
+    return _pool
+
+
+def _drop_pool() -> None:
+    global _pool
+    _pool = None
+
+
 async def dispatch(message_id: uuid.UUID) -> None:
     """Hand a queued message to the worker. Falls back to sending in this process if Redis
     isn't reachable, so local development works without the worker running."""
-    global _pool
     try:
-        if _pool is None:
-            from arq import create_pool
-            from arq.connections import RedisSettings
-
-            settings = RedisSettings.from_dsn(get_settings().redis_url)
-            settings.conn_retries = 0
-            settings.conn_timeout = 2
-            _pool = await create_pool(settings)
-        await _pool.enqueue_job("send_whatsapp", str(message_id), _job_id=f"wa:{message_id}")
+        await (await _get_pool()).enqueue_job(
+            "send_whatsapp", str(message_id), _job_id=f"wa:{message_id}"
+        )
     except Exception as exc:  # Redis down or not installed: don't lose the message
-        _pool = None
+        _drop_pool()
         log.warning("Queue unavailable (%s); sending WhatsApp message in-process", exc)
         task = asyncio.create_task(_deliver_in_process(message_id))
         _background.add(task)
@@ -662,6 +773,130 @@ def get_dispatcher() -> Dispatcher:
 
 
 # --- webhook --------------------------------------------------------------------------
+
+
+# --- photos of signed delivery notes --------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PhotoJob:
+    """An inbound photo that may be a signed delivery note. Read outside the webhook request:
+    Meta wants its answer within seconds."""
+
+    media_id: str
+    wa_message_id: str
+    phone: str
+    known: bool  # an existing customer: their photo may simply be part of a conversation
+
+
+PhotoDispatcher = Callable[[PhotoJob], Awaitable[None]]
+
+
+async def _answer(phone: str, text: str) -> None:
+    """Reply to whoever sent the photo (often a driver, not a customer). Best effort."""
+    try:
+        await wa.send_text(phone, text)
+    except wa.WhatsAppError as exc:
+        log.info("Couldn't answer a delivery photo (code %s)", exc.code)
+
+
+async def process_photo(
+    session: AsyncSession, job: PhotoJob, dispatch_fn: Dispatcher | None = None
+) -> str:
+    """Find the QR code and attach the photo to its delivery note. Raises TransientSendError
+    when WhatsApp is briefly unavailable."""
+    try:
+        data, _ = await wa.download_media(job.media_id)
+    except wa.WhatsAppError as exc:
+        if exc.transient:
+            raise TransientSendError(exc.message) from exc
+        return "unavailable"
+    note_id = await asyncio.to_thread(find_note_id, data)
+    if note_id is None:
+        if job.known:
+            return "not_a_delivery_note"
+        await _answer(
+            job.phone,
+            "We couldn't read a delivery note code in that photo. Lay the page flat in good "
+            "light, get the whole page in the picture including the square code, and send it "
+            "again.",
+        )
+        return "unreadable"
+    try:
+        note = await deliveries.save_photo(session, note_id, data, job.wa_message_id)
+    except (DocumentError, BadImageError) as exc:
+        await _answer(job.phone, f"We couldn't save that delivery note: {exc}")
+        return "refused"
+    if note is None:
+        return "duplicate"
+    number, by_customer = note.number, note.customer.phone_whatsapp == job.phone
+    business_id = note.business_id
+    await _answer(job.phone, f"Thank you. Delivery note {number} has been received.")
+    if not by_customer:
+        message_id = await ask_customer_to_confirm(session, business_id, note_id)
+        if message_id:
+            await (dispatch_fn or dispatch)(message_id)
+    return "attached"
+
+
+async def _process_photo_here(job: PhotoJob) -> None:
+    from app.core.db import SessionLocal
+
+    async with SessionLocal() as session:
+        try:
+            await process_photo(session, job)
+        except TransientSendError:
+            log.warning("A delivery photo couldn't be downloaded and there's no worker to retry")
+
+
+async def dispatch_photo(job: PhotoJob) -> None:
+    """Hand the photo to the worker, or read it in this process if Redis isn't reachable."""
+    try:
+        pool = await _get_pool()
+        await pool.enqueue_job(
+            "delivery_photo",
+            job.media_id,
+            job.wa_message_id,
+            job.phone,
+            job.known,
+            _job_id=f"dnp:{job.wa_message_id}",
+        )
+    except Exception as exc:
+        _drop_pool()
+        log.warning("Queue unavailable (%s); reading the photo in-process", type(exc).__name__)
+        task = asyncio.create_task(_process_photo_here(job))
+        _background.add(task)
+        task.add_done_callback(_background.discard)
+
+
+def get_photo_dispatcher() -> PhotoDispatcher:
+    return dispatch_photo
+
+
+async def _delivery_button(
+    session: AsyncSession, m: wa.InboundMessage
+) -> tuple[uuid.UUID, uuid.UUID] | None:
+    """The customer tapped Received or Problem. Returns the (business, customer) it's about, so
+    the reply lands in the right conversation even when businesses share one number."""
+    parts = (m.payload or "").split(":")
+    if len(parts) != 3 or parts[0] != "dn" or parts[1] not in ("ok", "problem"):
+        return None
+    note_id = parse_token(parts[2])
+    if note_id is None:
+        return None
+    business_id = await session.scalar(
+        select(DeliveryNote.business_id).where(DeliveryNote.id == note_id)
+    )
+    if business_id is None:
+        return None
+    try:
+        note = await deliveries.get_note(session, business_id, note_id, lock=True)
+    except NotFoundError:
+        return None
+    if note.customer.phone_whatsapp != m.phone:
+        return None  # forwarded to somebody else
+    deliveries.customer_reply(session, note, received=parts[1] == "ok")
+    return business_id, note.customer_id
 
 
 async def _route_inbound(session: AsyncSession, phone: str) -> tuple[uuid.UUID, uuid.UUID] | None:
@@ -753,10 +988,14 @@ async def _apply_keywords(
 
 
 async def handle_webhook(
-    session: AsyncSession, batch: wa.WebhookBatch, dispatch_fn: Dispatcher | None = None
+    session: AsyncSession,
+    batch: wa.WebhookBatch,
+    dispatch_fn: Dispatcher | None = None,
+    photo_fn: PhotoDispatcher | None = None,
 ) -> dict[str, int]:
     counts = {"messages": 0, "unrouted": 0, "statuses": 0}
     replies: list[WhatsAppMessage] = []
+    photos: list[PhotoJob] = []
 
     for st in batch.statuses:
         msg = (
@@ -797,7 +1036,9 @@ async def handle_webhook(
         ).first()
         if exists:
             continue  # Meta retries webhooks: each message once
-        route = await _route_inbound(session, m.phone)
+        route = await _delivery_button(session, m) or await _route_inbound(session, m.phone)
+        if m.media_id and (m.media_mime or "").startswith("image/") and m.type != "sticker":
+            photos.append(PhotoJob(m.media_id, m.wa_message_id, m.phone, route is not None))
         if route is None:
             counts["unrouted"] += 1
             log.info("Inbound WhatsApp from an unknown number; not stored")
@@ -831,6 +1072,8 @@ async def handle_webhook(
     await session.commit()
     for message_id in reply_ids:
         await (dispatch_fn or dispatch)(message_id)
+    for job in photos:
+        await (photo_fn or dispatch_photo)(job)
     return counts
 
 

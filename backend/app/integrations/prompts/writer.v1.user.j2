@@ -3,13 +3,13 @@ Write: {{ kind_label }}.
 {% if kind == "proposal" %}
 A business proposal the customer can say yes to. Use these sections as Markdown headings: Summary, What we'll do (scope, as a list), How it will work (approach and timeline), Investment (pricing: take it from the linked quote if there is one, otherwise use a placeholder), Next steps. Open the summary with the customer's need and the outcome they'll get. Length: {{ length_words if length != "standard" else "about 450 words" }}.
 {% elif kind == "cover_letter" %}
-A cover letter to go with a quote, tender or proposal. One short opening paragraph on what is enclosed and why the business is a good fit, a few specific strengths from the brief, and a clear close inviting the next step. No headings. Length: {{ length_words }}.
+A cover letter to go with a quote or proposal. One short opening paragraph on what is enclosed and why the business is a good fit, a few specific strengths from the brief, and a clear close inviting the next step. No headings. Length: {{ length_words }}.
 {% elif kind == "payment_reminder" %}
 A payment reminder for the linked invoice, to send on {{ "WhatsApp" if channel == "whatsapp" else "email" }}. Tone: {{ tone }}. Mention the invoice number, the amount still owed, the due date and, if overdue, how many days. {% if channel == "whatsapp" %}Keep it to 2-4 short sentences, no headings, no subject line, no sign-off block.{% else %}Start with a one-line "Subject:" line, then a short email.{% endif %} Never threaten legal action unless the brief explicitly says to. Offer to talk if there's a problem.
 {% elif kind == "follow_up" %}
 A friendly follow-up message about the linked quote (or the brief), checking whether the customer has questions and nudging towards a decision. Mention when the quote expires if known. Length: {{ "about 80 words" if length == "short" else length_words }}. No headings.
-{% elif kind == "tender_response" %}
-A response to a tender / request for quotation. Mirror the requirements in the brief, in the same order, as Markdown headings, and say how the business meets each one. Add a short company overview at the start and a compliance checklist at the end, using placeholders like [B-BBEE level] or [CSD number] for anything not provided. Length: {{ length_words if length != "standard" else "about 700 words" }}.
+{% elif kind == "quotation_response" %}
+A reply to a private customer's request for a quotation (RFQ). Mirror the requirements in the brief, in the same order, as Markdown headings, and say how the business meets each one. Add a short company overview at the start and a short list at the end of anything still needed to finalise the quote. This is not for government tenders or bids: never mention tender scoring, procurement points or bid compliance. Length: {{ length_words if length != "standard" else "about 700 words" }}.
 {% elif kind == "price_increase" %}
 A price increase notice to a customer. Explain the change, when it takes effect and why (from the brief), thank them for their business, and reassure them about quality and service. Honest, not apologetic or defensive. Length: {{ length_words }}. No headings.
 {% else %}

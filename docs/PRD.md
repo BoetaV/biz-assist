@@ -39,7 +39,7 @@ Most of these owners work from an Android phone, and their customers expect to r
 - Sent/paid invoices are immutable; corrections go through credit notes.
 
 ### 4.2 AI Writer
-- Generate proposals, cover letters, payment reminders, follow-ups, tender/RFQ responses and price-increase notices.
+- Generate proposals, cover letters, payment reminders, follow-ups, quotation (RFQ) responses and price-increase notices.
 - Uses the business profile, customer and invoice context.
 - The user always reviews before sending. Edit, save as template, export PDF/DOCX.
 - Quote-from-text: free text → suggested line items.

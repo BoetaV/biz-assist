@@ -60,6 +60,12 @@ import {
   vatSummarySchema,
   type BankTxnStatus,
   type ExportKind,
+  attentionItemSchema,
+  deliveryListItemSchema,
+  deliverySchema,
+  orderSchema,
+  publicDeliverySchema,
+  type DeliveryFilter,
 } from "@/lib/schemas";
 
 const BASE = "/api/v1";
@@ -375,6 +381,35 @@ export const api = {
     ignore: (id: string) => request(`/bank/transactions/${id}/ignore`, bankTxnSchema, { method: "POST" }),
     restore: (id: string) => request(`/bank/transactions/${id}/restore`, bankTxnSchema, { method: "POST" }),
   },
+  deliveries: {
+    list: (status: DeliveryFilter, q?: string) =>
+      request(`/delivery-notes${qs({ status, q })}`, deliveryListItemSchema.array()),
+    get: (id: string) => request(`/delivery-notes/${id}`, deliverySchema),
+    file: (id: string, fileId: string) => requestRaw(`/delivery-notes/${id}/files/${fileId}`).then((r) => r.blob()),
+    create: (
+      invoiceId: string,
+      body: { lines: { document_line_id: string; qty: string }[]; deliver_to: string | null; instructions: string | null },
+    ) => request(`/invoices/${invoiceId}/delivery-notes`, deliverySchema, { method: "POST", body }),
+    dispatch: (id: string) => request(`/delivery-notes/${id}/dispatch`, deliverySchema, { method: "POST" }),
+    cancel: (id: string) => request(`/delivery-notes/${id}/cancel`, deliverySchema, { method: "POST" }),
+    record: (
+      id: string,
+      body: { lines: { id: string; qty: string }[]; signed_by: string | null; reason: string | null },
+    ) => request(`/delivery-notes/${id}/record`, deliverySchema, { method: "POST", body }),
+    resolve: (id: string, outcome: string) =>
+      request(`/delivery-notes/${id}/resolve`, deliverySchema, { method: "POST", body: { outcome } }),
+    send: (id: string) => request(`/delivery-notes/${id}/send`, waMessageSchema, { method: "POST" }),
+    order: (invoiceId: string) => request(`/invoices/${invoiceId}/order`, orderSchema),
+    creditShortfall: (invoiceId: string) =>
+      request(`/invoices/${invoiceId}/order/credit-shortfall`, creditNoteSchema, { method: "POST" }),
+    attention: () => request("/attention", attentionItemSchema.array()),
+  },
+  /** The QR link on a delivery note. No session: the signed token is the permission. */
+  publicDeliveries: {
+    get: (token: string) => request(`/public/deliveries/${token}`, publicDeliverySchema, { retry: false }),
+    sign: (token: string, form: FormData) =>
+      request(`/public/deliveries/${token}/sign`, null, { method: "POST", body: form, retry: false }),
+  },
   accounting: {
     vat: (start: string, end: string) => request(`/accounting/vat${qs({ start, end })}`, vatSummarySchema),
     exportCsv: (kind: ExportKind, start: string, end: string) =>
@@ -509,12 +544,18 @@ export const queryKeys = {
   publicDocument: (token: string) => ["public", token] as const,
   paymentSettings: ["payments", "settings"] as const,
   paymentLinks: (invoiceId: string) => ["payments", "links", invoiceId] as const,
-  paymentAttention: ["payments", "attention"] as const,
   billing: ["billing"] as const,
   team: ["team"] as const,
   bank: (status: string) => ["bank", "transactions", status] as const,
   bankImports: ["bank", "imports"] as const,
   vat: (start: string, end: string) => ["accounting", "vat", start, end] as const,
+  // Everything that changes when a delivery does shares this prefix.
+  deliveries: ["deliveries"] as const,
+  deliveryList: (status: string, q: string) => ["deliveries", "list", status, q] as const,
+  delivery: (id: string) => ["deliveries", "detail", id] as const,
+  deliveryFile: (id: string, fileId: string) => ["delivery-files", id, fileId] as const,
+  order: (invoiceId: string) => ["deliveries", "order", invoiceId] as const,
+  attention: ["deliveries", "attention"] as const,
 };
 
 export type GenerateDone = { id: string; title: string; customer_name: string | null; truncated: boolean };

@@ -30,6 +30,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { StatusBadge } from "@/components/documents/StatusBadge";
 import { useWhatsAppSend } from "@/components/whatsapp/useWhatsApp";
+import { OrderCard } from "@/components/deliveries/OrderCard";
 import { WhatsAppHistory } from "@/components/whatsapp/WhatsAppHistory";
 import { useSession } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
@@ -447,6 +448,8 @@ export function InvoiceDetail() {
           </CardBody>
         </Card>
       )}
+
+      {inv.status !== "draft" && <OrderCard invoice={inv} />}
 
       {inv.status !== "draft" && <OnlinePaymentsCard invoiceId={inv.id} canResolve={isAdmin} />}
 

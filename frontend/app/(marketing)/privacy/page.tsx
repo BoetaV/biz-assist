@@ -114,6 +114,10 @@ export default function PrivacyPage() {
             <strong>WhatsApp messages</strong> sent and received through Biz-Assist, with their delivery and read status.
           </li>
           <li>
+            <strong>Proof of delivery:</strong> the name and signature of the person who received the goods, photos of the
+            delivery, and the location where it was signed, if the driver chooses to add it.
+          </li>
+          <li>
             <strong>Payment provider keys</strong> for your own Yoco or PayFast account, stored encrypted. We never see or
             store your customers&apos; card numbers; payment providers handle those.
           </li>

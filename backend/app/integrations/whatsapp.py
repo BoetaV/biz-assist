@@ -133,6 +133,7 @@ async def send_template(
     *,
     document: tuple[str, str] | None = None,  # (media_id, filename) for a document header
     button_param: str | None = None,  # dynamic suffix of the first URL button
+    quick_replies: list[str] | None = None,  # payload sent back per quick-reply button
 ) -> str:
     components: list[dict[str, Any]] = []
     if document:
@@ -159,6 +160,15 @@ async def send_template(
                 "sub_type": "url",
                 "index": "0",
                 "parameters": [{"type": "text", "text": button_param}],
+            }
+        )
+    for i, payload in enumerate(quick_replies or []):
+        components.append(
+            {
+                "type": "button",
+                "sub_type": "quick_reply",
+                "index": str(i),
+                "parameters": [{"type": "payload", "payload": payload}],
             }
         )
     return await _post_message(
@@ -234,6 +244,7 @@ class InboundMessage:
     media_id: str | None = None
     media_mime: str | None = None
     media_filename: str | None = None
+    payload: str | None = None  # which quick-reply button was tapped
 
 
 @dataclass
@@ -325,6 +336,7 @@ def parse_webhook(payload: dict[str, Any], phone_number_id: str) -> WebhookBatch
                         media_id=(media or {}).get("id"),
                         media_mime=(media or {}).get("mime_type"),
                         media_filename=(media or {}).get("filename"),
+                        payload=(m.get("button") or {}).get("payload"),
                     )
                 )
             for st in value.get("statuses") or []:

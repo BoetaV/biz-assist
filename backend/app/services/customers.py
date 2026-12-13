@@ -7,7 +7,7 @@ from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import BusinessContext
-from app.models import Customer, WhatsAppMessage
+from app.models import Customer, DeliveryNote, WhatsAppMessage
 from app.schemas.common import ImportResult, ImportRowError, Page
 from app.schemas.customer import CustomerCreate, CustomerOut, CustomerUpdate
 from app.services import audit
@@ -212,6 +212,16 @@ async def export_customer(
             .order_by(WhatsAppMessage.created_at)
         )
     ).scalars()
+    deliveries = (
+        await session.execute(
+            select(DeliveryNote)
+            .where(
+                DeliveryNote.business_id == ctx.business_id,
+                DeliveryNote.customer_id == customer_id,
+            )
+            .order_by(DeliveryNote.created_at)
+        )
+    ).scalars()
     audit.record(
         session,
         action="customer.exported",
@@ -234,6 +244,17 @@ async def export_customer(
                 "document": m.doc_label,
             }
             for m in messages
+        ],
+        "deliveries": [
+            {
+                "number": d.number,
+                "status": d.status.value,
+                "address": d.deliver_to,
+                "signed_by": d.signed_by_name,
+                "delivered_at": d.delivered_at.isoformat() if d.delivered_at else None,
+                "location": [str(d.gps_lat), str(d.gps_lng)] if d.gps_lat is not None else None,
+            }
+            for d in deliveries
         ],
     }
 

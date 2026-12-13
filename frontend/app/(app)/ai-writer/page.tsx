@@ -30,7 +30,7 @@ export default function AiWriterPage() {
     <>
       <PageHeader
         title="AI Writer"
-        description="Proposals, letters, reminders and tender responses, written from your business details. You review everything before it's sent."
+        description="Proposals, letters, reminders and quotation responses, written from your business details. You review everything before it's sent."
       />
       {status.data && !status.data.enabled && <AiNotSetUp />}
 

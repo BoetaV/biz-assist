@@ -9,7 +9,7 @@ import { KpiTile } from "@/components/charts/KpiTile";
 import { RevenueChart } from "@/components/charts/RevenueChart";
 import { StatusBadge } from "@/components/documents/StatusBadge";
 import { useSession } from "@/components/layout/AppShell";
-import { PaymentAttention } from "@/components/documents/PaymentAttention";
+import { NeedsAttention } from "@/components/deliveries/NeedsAttention";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -50,7 +50,7 @@ export function DashboardView() {
         }
       />
 
-      <PaymentAttention />
+      <NeedsAttention limit={4} />
 
       {dash.isLoading || !dash.data || !m ? (
         <DashboardSkeleton />

@@ -2,7 +2,7 @@ import {
   BellRing,
   FileSignature,
   FileText,
-  Gavel,
+  ListChecks,
   Mail,
   MessageSquareReply,
   TrendingUp,
@@ -23,7 +23,7 @@ export const AI_KINDS: Record<
   },
   cover_letter: {
     label: "Cover letter",
-    blurb: "To send with a quote, tender or proposal.",
+    blurb: "To send with a quote or proposal.",
     icon: Mail,
     placeholder: "e.g. Enclosing our quote for the office renovation. 12 years' experience, local team, 6-month workmanship guarantee.",
     link: "quote",
@@ -42,11 +42,11 @@ export const AI_KINDS: Record<
     placeholder: "e.g. Sent the quote last week; offer to adjust the scope if the budget is tight.",
     link: "quote",
   },
-  tender_response: {
-    label: "Tender / RFQ response",
-    blurb: "Answer each requirement, with a compliance checklist.",
-    icon: Gavel,
-    placeholder: "Paste the tender or RFQ requirements here, then add your strengths: experience, team size, certifications…",
+  quotation_response: {
+    label: "Quotation response (RFQ)",
+    blurb: "Answer a customer's request for quotation, point by point.",
+    icon: ListChecks,
+    placeholder: "Paste what the customer asked for, then add your strengths: experience, team size, guarantees…",
   },
   price_increase: {
     label: "Price increase notice",

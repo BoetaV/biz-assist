@@ -15,7 +15,7 @@ class AiDocumentKind(StrEnum):
     cover_letter = "cover_letter"
     payment_reminder = "payment_reminder"
     follow_up = "follow_up"
-    tender_response = "tender_response"
+    quotation_response = "quotation_response"
     price_increase = "price_increase"
     letter = "letter"
 

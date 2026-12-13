@@ -59,6 +59,7 @@ class FakeMeta:
         *,
         document: tuple[str, str] | None = None,
         button_param: str | None = None,
+        quick_replies: list[str] | None = None,
     ) -> str:
         return self._record(
             {
@@ -68,6 +69,7 @@ class FakeMeta:
                 "params": body_params,
                 "document": document,
                 "button": button_param,
+                "quick_replies": quick_replies,
             }
         )
 

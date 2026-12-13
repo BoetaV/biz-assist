@@ -1,4 +1,4 @@
-"""AI Writer: proposals, letters, reminders, tender responses and quote-from-text.
+"""AI Writer: proposals, letters, reminders, quotation responses and quote-from-text.
 
 Every generated document is saved as a draft that the owner reviews and edits before using
 it (CLAUDE.md §6). Context (customer, quote, invoice, template) is always loaded through the
@@ -36,7 +36,7 @@ KIND_LABELS: dict[AiDocumentKind, str] = {
     AiDocumentKind.cover_letter: "Cover letter",
     AiDocumentKind.payment_reminder: "Payment reminder",
     AiDocumentKind.follow_up: "Quote follow-up",
-    AiDocumentKind.tender_response: "Tender / RFQ response",
+    AiDocumentKind.quotation_response: "Quotation response",
     AiDocumentKind.price_increase: "Price increase notice",
     AiDocumentKind.letter: "Letter",
 }

@@ -31,6 +31,7 @@ class DocumentKind(StrEnum):
     quote = "quote"
     invoice = "invoice"
     credit_note = "credit_note"
+    delivery_note = "delivery_note"
 
 
 class QuoteStatus(StrEnum):

@@ -69,6 +69,7 @@ uploading `./backend` with `--path-as-root` now fails with "Root directory not f
 | `SECRETS_KEY` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. **Back it up: losing it makes every connected Yoco/PayFast key unreadable.** |
 | `FRONTEND_URL` | `https://app.your-domain.co.za` |
 | `CORS_ORIGINS` | `["https://app.your-domain.co.za"]` |
+| `QR_SIGNING_SECRET` | Signs delivery-note QR codes (same generator as `JWT_SECRET`). Never change it: printed notes stop scanning |
 | `ANTHROPIC_API_KEY` | AI features |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Password reset emails. `EMAIL_FROM` must use a domain verified in Resend |
 | `WHATSAPP_*` | see `.env.example`; webhook URL `https://<frontend>/api/v1/webhooks/whatsapp` |

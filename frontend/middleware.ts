@@ -4,9 +4,9 @@ import { NextResponse, type NextRequest } from "next/server";
 // which screen to show; every API call is still authenticated by the real tokens.
 const SESSION_HINT = "ba_session";
 const AUTH_PAGES = ["/login", "/register", "/forgot-password"];
-// Customer-facing document links (signed token in the URL, no login).
+// Customer-facing document links (/d/) and delivery sign-off (/p/): signed token, no login;
 // and team invitations (the page itself asks the visitor to sign in or sign up).
-const PUBLIC_PREFIXES = ["/d/", "/invite/"];
+const PUBLIC_PREFIXES = ["/d/", "/invite/", "/p/"];
 // Marketing and legal pages: anyone may read them.
 // The reset link works whether or not this browser is signed in.
 const PUBLIC_PAGES = ["/privacy", "/reset-password"];

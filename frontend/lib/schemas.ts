@@ -800,7 +800,7 @@ export const aiKindSchema = z.enum([
   "cover_letter",
   "payment_reminder",
   "follow_up",
-  "tender_response",
+  "quotation_response",
   "price_increase",
   "letter",
 ]);
@@ -1135,3 +1135,104 @@ export const vatSummarySchema = z.object({
 });
 export type VatSummary = z.infer<typeof vatSummarySchema>;
 export type ExportKind = "invoices" | "invoice-lines" | "credit-notes" | "payments" | "customers";
+
+// --- deliveries & orders (milestones 13-14) ------------------------------------------------
+
+export const deliveryStatusSchema = z.enum([
+  "issued",
+  "out_for_delivery",
+  "delivered",
+  "partially_delivered",
+  "disputed",
+  "cancelled",
+]);
+export type DeliveryFilter = "all" | "waiting" | "delivered" | "attention";
+
+export const deliveryListItemSchema = z.object({
+  id: z.uuid(),
+  number: z.string(),
+  status: deliveryStatusSchema,
+  needs_check: z.boolean(),
+  invoice_id: z.uuid(),
+  invoice_number: z.string(),
+  customer_id: z.uuid(),
+  customer_name: z.string(),
+  issue_date: z.string(),
+  delivered_at: z.string().nullable(),
+  customer_confirmed_at: z.string().nullable(),
+});
+export type DeliveryListItem = z.infer<typeof deliveryListItemSchema>;
+
+export const deliverySchema = deliveryListItemSchema.extend({
+  customer_phone: z.string().nullable(),
+  deliver_to: z.string().nullable(),
+  instructions: z.string().nullable(),
+  signed_by_name: z.string().nullable(),
+  captured_by: z.string().nullable(),
+  gps_lat: z.string().nullable(),
+  gps_lng: z.string().nullable(),
+  exception_reason: z.string().nullable(),
+  lines: z.array(
+    z.object({
+      id: z.uuid(),
+      document_line_id: z.uuid(),
+      description: z.string(),
+      unit: z.string().nullable(),
+      qty_ordered: z.string(),
+      qty_delivered: z.string().nullable(),
+      qty_credited: z.string(),
+    }),
+  ),
+  files: z.array(
+    z.object({ id: z.uuid(), kind: z.enum(["signature", "photo"]), source: z.string(), created_at: z.string() }),
+  ),
+  delivery_url: z.string(),
+});
+export type Delivery = z.infer<typeof deliverySchema>;
+
+const shortLineSchema = z.object({ document_line_id: z.uuid(), description: z.string(), qty: z.string() });
+export const orderSchema = z.object({
+  state: z.enum(["not_tracked", "open", "needs_attention", "closed"]),
+  delivery: z.enum(["none", "pending", "check", "disputed", "short", "complete"]),
+  settled: z.boolean(),
+  notes: z.array(deliveryListItemSchema),
+  remaining: z.array(shortLineSchema),
+  shortfall: z.array(shortLineSchema),
+  credit_total: money.nullable(),
+});
+export type Order = z.infer<typeof orderSchema>;
+
+export const attentionItemSchema = z.object({
+  kind: z.enum(["disputed", "check_photo", "short_delivery", "payment", "bank"]),
+  title: z.string(),
+  detail: z.string(),
+  href: z.string(),
+  invoice_id: z.uuid().nullable(),
+  delivery_note_id: z.uuid().nullable(),
+  amount: money.nullable(),
+  at: z.string().nullable(),
+});
+export type AttentionItem = z.infer<typeof attentionItemSchema>;
+
+export const publicDeliverySchema = z.object({
+  business_name: z.string(),
+  logo_url: z.string().nullable(),
+  brand_color: z.string(),
+  number: z.string(),
+  customer_name: z.string(),
+  deliver_to: z.string().nullable(),
+  instructions: z.string().nullable(),
+  can_sign: z.boolean(),
+  status: deliveryStatusSchema,
+  delivered_at: z.string().nullable(),
+  lines: z.array(
+    z.object({
+      id: z.uuid(),
+      description: z.string(),
+      unit: z.string().nullable(),
+      qty_ordered: z.string(),
+      qty_delivered: z.string().nullable(),
+    }),
+  ),
+});
+export type PublicDelivery = z.infer<typeof publicDeliverySchema>;

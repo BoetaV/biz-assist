@@ -27,3 +27,6 @@ Thumbs.db
 
 # browser test artefacts
 .playwright-mcp/
+
+# business documents: kept on this computer only (the GitHub repo is public)
+business/

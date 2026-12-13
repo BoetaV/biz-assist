@@ -44,6 +44,7 @@ async def receive_whatsapp(
     request: Request,
     session: SessionDep,
     dispatcher: Annotated[svc.Dispatcher, Depends(svc.get_dispatcher)],
+    photo_dispatcher: Annotated[svc.PhotoDispatcher, Depends(svc.get_photo_dispatcher)],
     signature: Annotated[str | None, Header(alias="X-Hub-Signature-256")] = None,
 ) -> dict[str, int]:
     settings = get_settings()
@@ -56,7 +57,7 @@ async def receive_whatsapp(
     except ValueError:
         raise HTTPException(400, "Invalid JSON") from None
     batch = wa.parse_webhook(payload, settings.whatsapp_phone_number_id)
-    counts = await svc.handle_webhook(session, batch, dispatcher)
+    counts = await svc.handle_webhook(session, batch, dispatcher, photo_dispatcher)
     if counts["unrouted"]:
         log.info("WhatsApp webhook: %s message(s) from unknown numbers", counts["unrouted"])
     # 200 quickly, whatever happened: Meta retries anything else for days.

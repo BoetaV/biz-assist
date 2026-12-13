@@ -41,7 +41,7 @@ const FEATURES: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Sparkles,
     title: "AI that writes for you",
-    body: "Proposals, tender responses, follow-ups and price-increase letters in your business's voice. You always review before anything is sent.",
+    body: "Proposals, quotation responses, follow-ups and price-increase letters in your business's voice. You always review before anything is sent.",
   },
   {
     icon: BarChart3,
