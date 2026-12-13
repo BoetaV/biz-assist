@@ -518,11 +518,16 @@ async def handle_yoco_event(
     if not yoco.verify_signature(raw_body, headers, creds.get("webhook_secret", "")):
         raise PaymentsError("Invalid signature", 401)
     event: dict[str, Any] = json.loads(raw_body)
-    if event.get("type") != "payment.succeeded":
+    kind = event.get("type")
+    if kind not in yoco.WEBHOOK_EVENTS:
         return "ignored"
     payload = event.get("payload") or {}
     if payload.get("mode") and payload["mode"] != account.mode:
         return "wrong_mode"  # a test payment can never settle a live invoice
+    if kind != "payment.succeeded":
+        from app.services import refunds
+
+        return await refunds.handle_yoco(session, business_id, str(kind), payload)
     metadata = payload.get("metadata") or {}
     checkout_id = metadata.get("checkoutId")
     link = await _link_by_ref(session, business_id, PaymentProvider.yoco, str(checkout_id or ""))

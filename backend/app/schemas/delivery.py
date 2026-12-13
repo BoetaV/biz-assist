@@ -110,7 +110,7 @@ class OrderOut(BaseModel):
 
 
 class AttentionItem(BaseModel):
-    kind: Literal["disputed", "check_photo", "short_delivery", "payment", "bank"]
+    kind: Literal["disputed", "check_photo", "short_delivery", "payment", "refund", "bank"]
     title: str
     detail: str
     href: str

@@ -39,6 +39,8 @@ from app.models import (
     Payment,
     Quote,
     QuoteStatus,
+    Refund,
+    RefundKind,
     Reminder,
     ReminderChannel,
     ReminderStatus,
@@ -127,6 +129,13 @@ TEMPLATES: dict[str, Template] = {
             "Reply here if you have any questions.",
             header_document=True,
             button="View statement",
+        ),
+        Template(
+            "refund_processed",
+            "Hi {{1}}, {{2}} has refunded {{3}} for invoice {{4}}. It can take a few working "
+            "days to show in your account.",
+            header_document=False,
+            button=None,
         ),
         Template(
             "delivery_note_sent",
@@ -373,6 +382,44 @@ async def queue_delivery_note(
         doc_label=note.number,
     )
     return await _save(session, msg, user_id)
+
+
+async def queue_refund_notice(session: AsyncSession, refund: Refund) -> uuid.UUID | None:
+    """Tell the customer their refund is on its way. None when we may not message them."""
+    if refund.kind is not RefundKind.refund or not get_settings().whatsapp_enabled:
+        return None
+    business = await session.get(Business, refund.business_id)
+    invoice = (
+        await session.execute(
+            invoice_query_for(refund.business_id).where(Invoice.id == refund.invoice_id)
+        )
+    ).scalar_one()
+    if business is None:
+        return None
+    try:
+        phone, window = await check_recipient(session, business.id, invoice.customer)
+        msg = _message(
+            business.id,
+            invoice.customer,
+            phone,
+            None,
+            window=window,
+            template=TEMPLATES["refund_processed"],
+            params=[
+                first_name(invoice.customer),
+                _biz_name(business),
+                _money(refund.amount),
+                invoice.number or "",
+            ],
+            doc_type="refund",
+            doc_id=invoice.id,
+            doc_label=invoice.number,
+            attach_pdf=False,
+        )
+        return (await _save(session, msg, None)).id
+    except (WhatsAppSendError, plans.PlanLimitError) as exc:
+        log.info("Refund notice not sent: %s", type(exc).__name__)
+        return None
 
 
 async def ask_customer_to_confirm(
@@ -674,7 +721,11 @@ async def deliver(
             wa_id = await wa.send_text(msg.phone, msg.body)
         else:
             document = None
-            if msg.doc_type and msg.doc_type not in ("receipt", "delivery_confirmation"):
+            if msg.doc_type and msg.doc_type not in (
+                "receipt",
+                "refund",
+                "delivery_confirmation",
+            ):
                 pdf, filename = await _render_pdf(session, business, msg)
                 document = (await wa.upload_media(pdf, filename), filename)
             if msg.kind is WaKind.document and document:

@@ -16,6 +16,7 @@ import { useToast } from "@/components/ui/toast";
 import { ApiError, api, queryKeys } from "@/lib/api";
 import { formatZAR } from "@/lib/format";
 import type { Invoice, Order } from "@/lib/schemas";
+import { RefundPanel } from "@/components/documents/Refunds";
 import { DeliveryBadge } from "./parts";
 
 const qtyText = (q: string) => q.replace(".", ",");
@@ -30,6 +31,7 @@ export function OrderCard({ invoice }: { invoice: Invoice }) {
   const toast = useToast();
   const [creating, setCreating] = useState(false);
   const [confirmCredit, setConfirmCredit] = useState(false);
+  const [refunding, setRefunding] = useState(false);
   // Payments and credits change the order too, so they're part of the key.
   const q = useQuery({ queryKey: [...queryKeys.order(invoice.id), invoice.status, invoice.balance], queryFn: () => api.deliveries.order(invoice.id) });
 
@@ -101,17 +103,29 @@ export function OrderCard({ invoice }: { invoice: Invoice }) {
                     Credit {formatZAR(o.credit_total)}
                   </Button>
                 )}
+                {isAdmin && o.credit_total && invoice.status === "paid" && (
+                  <Button size="sm" onClick={() => setRefunding(true)}>
+                    Refund {formatZAR(o.credit_total)}
+                  </Button>
+                )}
                 <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
                   Deliver the rest
                 </Button>
               </div>
             )}
-            {invoice.status === "paid" && <p className="mt-2 text-xs">This invoice is paid, so deliver the rest or refund the customer.</p>}
           </div>
         )}
       </CardBody>
 
       <CreateNotePanel key={o.remaining.map((r) => r.qty).join()} invoice={invoice} order={o} open={creating} onOpenChange={setCreating} />
+      {o.credit_total && (
+        <RefundPanel
+          invoice={invoice}
+          open={refunding}
+          onOpenChange={setRefunding}
+          shortfall={{ amount: o.credit_total, goods: o.shortfall.map((l) => `${qtyText(l.qty)} × ${l.description.split("\n")[0]}`).join(", ") }}
+        />
+      )}
       <ConfirmDialog
         open={confirmCredit}
         onOpenChange={setConfirmCredit}

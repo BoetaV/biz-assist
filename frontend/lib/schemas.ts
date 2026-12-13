@@ -1203,7 +1203,7 @@ export const orderSchema = z.object({
 export type Order = z.infer<typeof orderSchema>;
 
 export const attentionItemSchema = z.object({
-  kind: z.enum(["disputed", "check_photo", "short_delivery", "payment", "bank"]),
+  kind: z.enum(["disputed", "check_photo", "short_delivery", "payment", "refund", "bank"]),
   title: z.string(),
   detail: z.string(),
   href: z.string(),
@@ -1236,3 +1236,37 @@ export const publicDeliverySchema = z.object({
   ),
 });
 export type PublicDelivery = z.infer<typeof publicDeliverySchema>;
+
+// --- refunds & reversals (milestone 16) ----------------------------------------------------
+
+export const refundKindSchema = z.enum(["refund", "chargeback", "bank_reversal"]);
+export type RefundKind = z.infer<typeof refundKindSchema>;
+export const refundSchema = z.object({
+  id: z.uuid(),
+  payment_id: z.uuid(),
+  kind: refundKindSchema,
+  outcome: z.enum(["credit", "reopen"]),
+  status: z.enum(["pending", "succeeded", "failed"]),
+  amount: money,
+  reason: z.string(),
+  provider: z.string().nullable(),
+  failure_reason: z.string().nullable(),
+  effective_on: z.string().nullable(),
+  credit_note_id: z.uuid().nullable(),
+  created_at: z.string(),
+});
+export type Refund = z.infer<typeof refundSchema>;
+export const refundsSchema = z.object({
+  refunds: z.array(refundSchema),
+  payments: z.array(z.object({ payment_id: z.uuid(), refundable: money, automatic: z.boolean() })),
+});
+export type RefundPayload = {
+  payment_id: string;
+  kind: RefundKind;
+  outcome: "credit" | "reopen";
+  amount: string;
+  reason: string;
+  through_provider: boolean;
+  for_shortfall: boolean;
+  effective_on: string | null;
+};

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronRight, CreditCard, Landmark, PackageMinus, ScanSearch, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ChevronRight, CreditCard, Landmark, PackageMinus, ScanSearch, Undo2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { api, queryKeys } from "@/lib/api";
 import type { AttentionItem } from "@/lib/schemas";
@@ -11,6 +11,7 @@ const ICON: Record<AttentionItem["kind"], LucideIcon> = {
   check_photo: ScanSearch,
   short_delivery: PackageMinus,
   payment: CreditCard,
+  refund: Undo2,
   bank: Landmark,
 };
 

@@ -10,13 +10,13 @@ from typing import Literal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import BankTransaction, DeliveryNote, DeliveryStatus, Invoice
+from app.models import BankTransaction, DeliveryNote, DeliveryStatus, Invoice, Refund, RefundStatus
 from app.services import deliveries, payments
 from app.services.documents import invoice_query_for
 from app.services.formatting import format_qty, format_zar
 from app.services.totals import LineInput, calculate
 
-Kind = Literal["disputed", "check_photo", "short_delivery", "payment", "bank"]
+Kind = Literal["disputed", "check_photo", "short_delivery", "payment", "refund", "bank"]
 
 
 @dataclass
@@ -72,6 +72,25 @@ async def queue(session: AsyncSession, business_id: uuid.UUID) -> list[Item]:
                 link.invoice_id,
                 amount=link.amount_received,
                 at=link.paid_at,
+            )
+        )
+    for refund, number in (
+        await session.execute(
+            select(Refund, Invoice.number)
+            .join(Invoice, Invoice.id == Refund.invoice_id)
+            .where(Refund.business_id == business_id, Refund.status == RefundStatus.pending)
+            .order_by(Refund.created_at)
+        )
+    ).all():
+        items.append(
+            Item(
+                "refund",
+                f"Refund of {format_zar(refund.amount)} on {number} isn't confirmed yet",
+                "Yoco hasn't confirmed it. If this takes more than a day, check your Yoco app.",
+                f"/invoices/{refund.invoice_id}",
+                refund.invoice_id,
+                amount=refund.amount,
+                at=refund.created_at,
             )
         )
     unmatched = await session.scalar(

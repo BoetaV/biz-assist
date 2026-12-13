@@ -296,6 +296,8 @@ async def unmatch(
                 await documents.delete_payment(session, ctx, txn.invoice_id, txn.payment_id)
             except documents.NotFoundError:
                 pass  # already gone
+            except documents.DocumentError as exc:  # part of it was refunded
+                raise BankError(exc.message, exc.status_code) from None
     txn = await get_txn(session, ctx, txn_id, lock=True)
     txn.invoice_id = txn.payment_id = None
     txn.status, txn.resolved_by, txn.resolved_at = "review", None, None

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<title>Evidence for {{ invoice.number }}</title>
+<style>
+  @page { size: A4; margin: 16mm;
+    @bottom-left { content: "{{ invoice.number }} · evidence summary"; font: 8pt Inter, Arial, sans-serif; color: #64748B; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Inter, Arial, sans-serif; color: #64748B; } }
+  body { margin: 0; font: 9.5pt/1.5 Inter, "Helvetica Neue", Arial, sans-serif; color: #0F172A; font-variant-numeric: tabular-nums; }
+  h1 { margin: 0 0 4px; font-size: 18pt; color: {{ accent }}; }
+  h2 { margin: 22px 0 6px; font-size: 11pt; }
+  .muted { color: #64748B; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 6px 8px 6px 0; border-bottom: 1px solid #E6EAF2; vertical-align: top; }
+  td:first-child { width: 38mm; color: #475569; white-space: nowrap; }
+  tr { page-break-inside: avoid; }
+  .pre { white-space: pre-line; }
+</style>
+</head>
+<body>
+  <h1>Evidence for {{ invoice.number }}</h1>
+  <p class="muted">{{ business.name }}{% if business.reg_no %} (reg. no. {{ business.reg_no }}){% endif %} · prepared {{ today | date }}</p>
+  <table>
+    <tr><td>Customer</td><td>{{ invoice.customer.name }}{% if invoice.customer.contact_person %}, {{ invoice.customer.contact_person }}{% endif %}</td></tr>
+    <tr><td>Invoice date</td><td>{{ invoice.issue_date | date }}</td></tr>
+    <tr><td>Total</td><td>{{ invoice.total | zar }}</td></tr>
+    <tr><td>Still owed</td><td>{{ invoice.balance | zar }}</td></tr>
+  </table>
+  <h2>What happened</h2>
+  <table>
+    {% for e in events %}<tr><td>{{ e.day }}</td><td>{{ e.text }}</td></tr>
+    {% else %}<tr><td colspan="2" class="muted">Nothing recorded yet.</td></tr>{% endfor %}
+  </table>
+  {% if messages %}
+  <h2>WhatsApp conversation</h2>
+  <table>
+    {% for m in messages %}<tr><td>{{ m.day }}<br>{{ m.who }}</td><td class="pre">{{ m.body }}</td></tr>{% endfor %}
+  </table>
+  {% endif %}
+  <p class="muted">Times are South African time. Compiled by Biz-Assist from the records kept by {{ business.name }}. The signed delivery notes, photos and documents are in the same folder.</p>
+</body>
+</html>

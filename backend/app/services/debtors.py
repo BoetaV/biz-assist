@@ -19,7 +19,16 @@ from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import BusinessContext
-from app.models import CreditNote, Customer, Invoice, InvoiceStatus, Payment
+from app.models import (
+    CreditNote,
+    Customer,
+    Invoice,
+    InvoiceStatus,
+    Payment,
+    Refund,
+    RefundKind,
+    RefundStatus,
+)
 from app.services.formatting import format_date
 from app.services.totals import ZERO
 
@@ -72,9 +81,9 @@ def age_balances(items: Iterable[tuple[date, Decimal]], as_of: date) -> Ageing:
 
 # --- statement ------------------------------------------------------------------------
 
-EntryKind = Literal["invoice", "payment", "credit_note"]
+EntryKind = Literal["invoice", "payment", "credit_note", "refund"]
 # Same-day ordering: the invoice first, then what reduced it.
-_ORDER: dict[EntryKind, int] = {"invoice": 0, "credit_note": 1, "payment": 2}
+_ORDER: dict[EntryKind, int] = {"invoice": 0, "credit_note": 1, "payment": 2, "refund": 3}
 
 
 @dataclass(frozen=True)
@@ -204,6 +213,30 @@ async def statement_for(
             c.issue_date, "credit_note", c.number, f"Credit note on {inv_no}: {c.reason}", -c.total
         )
         for c, inv_no in credits
+    ]
+    returned = (
+        await session.execute(
+            select(Refund, Invoice.number)
+            .join(Invoice, Invoice.id == Refund.invoice_id)
+            .where(
+                Refund.business_id == biz,
+                Refund.customer_id == cid,
+                Refund.status == RefundStatus.succeeded,
+                Refund.effective_on <= end,
+            )
+        )
+    ).all()
+    entries += [
+        Entry(
+            r.effective_on or r.created_at.date(),
+            "refund",
+            inv_no or "",
+            f"Refund to you on {inv_no}"
+            if r.kind is RefundKind.refund
+            else f"Payment reversed on {inv_no}",
+            r.amount,
+        )
+        for r, inv_no in returned
     ]
     st = build_statement(entries, start, end)
     # Ageing as at the statement date: what's still owed on each open invoice.

@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     payfast_sandbox_base: str = "https://sandbox.payfast.co.za"
     payfast_api_base: str = "https://api.payfast.co.za"
 
+    # False: nobody new can register, except people invited to an existing team.
+    signups_open: bool = True
+
     # Signs the QR codes on delivery notes. Falls back to JWT_SECRET; set it before printing
     # notes in production so a JWT_SECRET change never kills codes already on paper.
     qr_signing_secret: str = ""

@@ -296,6 +296,21 @@ class InviteInfo:
     state: str  # valid | expired | used | revoked
 
 
+async def is_invited(session: AsyncSession, email: str) -> bool:
+    """Does this address have an invitation it can still accept?"""
+    found = await session.scalar(
+        select(Invitation.id)
+        .where(
+            Invitation.email == email.strip().lower(),
+            Invitation.accepted_at.is_(None),
+            Invitation.revoked_at.is_(None),
+            Invitation.expires_at > plans.now_utc(),
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 async def lookup(session: AsyncSession, token: str) -> InviteInfo | None:
     inv = await session.scalar(select(Invitation).where(Invitation.token_hash == hash_token(token)))
     if inv is None:

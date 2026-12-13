@@ -12,6 +12,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  FolderArchive,
   FileText,
   Link2,
   Loader2,
@@ -23,6 +24,7 @@ import {
   Send,
   Sparkles,
   Trash2,
+  Undo2,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
@@ -45,6 +47,7 @@ import { DocumentPreviewFrame } from "./DocumentPreviewFrame";
 import { LoadError, Loading } from "./DocumentPages";
 import { CreditNotePanel } from "./CreditNotePanel";
 import { OnlinePaymentsCard } from "./OnlinePaymentsCard";
+import { RefundPanel, RefundsCard } from "./Refunds";
 import { PAYMENT_METHODS, RecordPaymentPanel } from "./RecordPaymentPanel";
 import { useSendReminder } from "./useSendReminder";
 
@@ -243,6 +246,7 @@ export function InvoiceDetail() {
   const [payOpen, setPayOpen] = useState(false);
   const [voidOpen, setVoidOpen] = useState(false);
   const [creditOpen, setCreditOpen] = useState(false);
+  const [refundOpen, setRefundOpen] = useState(false);
   const remind = useSendReminder();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [removePayment, setRemovePayment] = useState<string | null>(null);
@@ -360,6 +364,16 @@ export function InvoiceDetail() {
             ...(isAdmin && open
               ? [{ label: "Issue credit note", icon: ReceiptText, onSelect: () => setCreditOpen(true) }]
               : []),
+            ...(isAdmin && inv.payments.length > 0
+              ? [{ label: "Refund or reversed payment", icon: Undo2, onSelect: () => setRefundOpen(true) }]
+              : []),
+            ...(isAdmin
+              ? [{
+                  label: "Evidence pack (ZIP)",
+                  icon: FolderArchive,
+                  onSelect: () => void api.refunds.evidence(inv.id).catch((e) => toast(errMsg(e), "error")),
+                }]
+              : []),
             ...(isAdmin && open && inv.payments.length === 0 && inv.credit_notes.length === 0
               ? [{ label: "Void invoice", icon: Ban, onSelect: () => setVoidOpen(true), danger: true }]
               : []),
@@ -449,6 +463,8 @@ export function InvoiceDetail() {
         </Card>
       )}
 
+      <RefundsCard invoice={inv} canEdit={isAdmin} />
+
       {inv.status !== "draft" && <OrderCard invoice={inv} />}
 
       {inv.status !== "draft" && <OnlinePaymentsCard invoiceId={inv.id} canResolve={isAdmin} />}
@@ -508,6 +524,7 @@ export function InvoiceDetail() {
         side={side}
       />
       <RecordPaymentPanel invoice={inv} open={payOpen} onOpenChange={setPayOpen} />
+      <RefundPanel invoice={inv} open={refundOpen} onOpenChange={setRefundOpen} />
       <CreditNotePanel invoice={inv} open={creditOpen} onOpenChange={setCreditOpen} />
       <VoidDialog invoice={inv} open={voidOpen} onOpenChange={setVoidOpen} onDone={refresh} />
       <ConfirmDialog

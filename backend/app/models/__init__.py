@@ -30,6 +30,7 @@ from app.models.payment_link import (
     PaymentProvider,
 )
 from app.models.product import Product
+from app.models.refund import Refund, RefundKind, RefundOutcome, RefundStatus
 from app.models.reminder import (
     Reminder,
     ReminderChannel,
@@ -78,6 +79,10 @@ __all__ = [
     "Product",
     "Quote",
     "QuoteStatus",
+    "Refund",
+    "RefundKind",
+    "RefundOutcome",
+    "RefundStatus",
     "Reminder",
     "ReminderChannel",
     "ReminderRule",

@@ -1,8 +1,8 @@
 """Credit notes: the SARS-compliant way to reduce what's owed on an issued invoice.
 
 A credit note is issued immediately with its own gap-free number (CN-000001) and is never
-edited or deleted. Its total can't exceed what's still owed on the invoice; refunds of money
-already received are out of scope for now.
+edited or deleted. Its total can't exceed what's still owed on the invoice; money already
+received goes back through a refund (services/refunds.py).
 """
 
 import uuid
@@ -71,6 +71,15 @@ async def issue_credit_note(
     session: AsyncSession, ctx: BusinessContext, invoice_id: uuid.UUID, data: CreditNoteIn
 ) -> CreditNote:
     invoice = await docs.get_invoice(session, ctx, invoice_id, lock=True)
+    cn = await add_credit_note(session, ctx, invoice, data)
+    await session.commit()
+    return await get_credit_note(session, ctx, cn.id, fresh=True)
+
+
+async def add_credit_note(
+    session: AsyncSession, ctx: BusinessContext, invoice: Invoice, data: CreditNoteIn
+) -> CreditNote:
+    """Number and add a credit note on a locked invoice. The caller commits."""
     if invoice.status not in _CREDITABLE:
         raise docs.DocumentError(
             "Only sent invoices with an amount still owing can be credited."
@@ -84,7 +93,7 @@ async def issue_credit_note(
     if totals.total > invoice.balance:
         raise docs.DocumentError(
             f"That's more than the {format_zar(invoice.balance)} still owed on "
-            f"{invoice.number}. Credit notes can't refund money already paid (yet).",
+            f"{invoice.number}. To give back money that was already paid, refund the payment.",
             422,
         )
 
@@ -111,8 +120,7 @@ async def issue_credit_note(
         invoice,
         {"credit_note": cn.number, "total": str(cn.total)},
     )
-    await session.commit()
-    return await get_credit_note(session, ctx, cn.id, fresh=True)
+    return cn
 
 
 async def list_credit_notes(

@@ -66,6 +66,9 @@ import {
   orderSchema,
   publicDeliverySchema,
   type DeliveryFilter,
+  refundSchema,
+  refundsSchema,
+  type RefundPayload,
 } from "@/lib/schemas";
 
 const BASE = "/api/v1";
@@ -222,6 +225,7 @@ export async function downloadFile(path: string, fallbackName: string) {
 
 export const api = {
   auth: {
+    signupsOpen: () => request("/auth/signups", z.object({ open: z.boolean() })),
     me: () => request("/auth/me", meSchema),
     login: (v: LoginValues) => request("/auth/login", userSchema, { method: "POST", body: v }),
     register: (v: RegisterValues) =>
@@ -404,6 +408,15 @@ export const api = {
       request(`/invoices/${invoiceId}/order/credit-shortfall`, creditNoteSchema, { method: "POST" }),
     attention: () => request("/attention", attentionItemSchema.array()),
   },
+  refunds: {
+    list: (invoiceId: string) => request(`/invoices/${invoiceId}/refunds`, refundsSchema),
+    create: (invoiceId: string, body: RefundPayload) =>
+      request(`/invoices/${invoiceId}/refunds`, refundSchema, { method: "POST", body }),
+    retry: (id: string) => request(`/refunds/${id}/retry`, refundSchema, { method: "POST" }),
+    settle: (id: string, done: boolean) =>
+      request(`/refunds/${id}/settle`, refundSchema, { method: "POST", body: { done } }),
+    evidence: (invoiceId: string) => downloadFile(`/invoices/${invoiceId}/evidence`, "evidence.zip"),
+  },
   /** The QR link on a delivery note. No session: the signed token is the permission. */
   publicDeliveries: {
     get: (token: string) => request(`/public/deliveries/${token}`, publicDeliverySchema, { retry: false }),
@@ -556,6 +569,7 @@ export const queryKeys = {
   deliveryFile: (id: string, fileId: string) => ["delivery-files", id, fileId] as const,
   order: (invoiceId: string) => ["deliveries", "order", invoiceId] as const,
   attention: ["deliveries", "attention"] as const,
+  refunds: (invoiceId: string) => ["refunds", invoiceId] as const,
 };
 
 export type GenerateDone = { id: string; title: string; customer_name: string | null; truncated: boolean };

@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -37,6 +37,30 @@ function RegisterForm() {
     mutationFn: api.auth.register,
     onSuccess: () => router.replace(next ?? "/onboarding"),
   });
+
+  // Invited team members may always join; the server checks their invitation.
+  const invited = next?.startsWith("/invite/") ?? false;
+  const signups = useQuery({ queryKey: ["signups"], queryFn: api.auth.signupsOpen, enabled: !invited, retry: 1 });
+
+  if (!invited && signups.isPending) {
+    return <div className="h-64 animate-pulse rounded-2xl bg-surface-muted" aria-busy aria-label="Loading" />;
+  }
+  if (!invited && signups.data?.open === false) {
+    return (
+      <>
+        <h1 className="text-2xl font-semibold tracking-tight">We&apos;re not open just yet</h1>
+        <p className="mt-2 text-sm text-foreground-secondary">
+          Biz-Assist isn&apos;t taking new accounts at the moment. Please check back soon.
+        </p>
+        <p className="mt-8 text-sm text-muted">
+          Already have an account?{" "}
+          <Link href="/login" className="font-semibold text-primary-strong hover:underline">
+            Sign in
+          </Link>
+        </p>
+      </>
+    );
+  }
 
   return (
     <>

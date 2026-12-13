@@ -32,6 +32,8 @@ from app.models import (
     Product,
     Quote,
     QuoteStatus,
+    Refund,
+    RefundStatus,
 )
 from app.schemas.common import Page
 from app.schemas.document import (
@@ -768,6 +770,10 @@ async def delete_payment(
     payment = next((p for p in invoice.payments if p.id == payment_id), None)
     if payment is None:
         raise NotFoundError
+    from app.services.refunds import has_refunds
+
+    if await has_refunds(session, payment.id):
+        raise DocumentError("Money from this payment was already returned, so it can't be removed.")
     invoice.payments.remove(payment)
     invoice.amount_paid -= payment.amount
     settle(invoice)
@@ -868,6 +874,16 @@ async def invoice_summary(
         pay_scope.append(Payment.customer_id == customer_id)
     paid_30 = (
         await session.execute(select(func.coalesce(func.sum(Payment.amount), 0)).where(*pay_scope))
+    ).scalar_one()
+    back_scope = [
+        Refund.business_id == ctx.business_id,
+        Refund.status == RefundStatus.succeeded,
+        Refund.effective_on > today - timedelta(days=30),
+    ]
+    if customer_id:
+        back_scope.append(Refund.customer_id == customer_id)
+    paid_30 -= (
+        await session.execute(select(func.coalesce(func.sum(Refund.amount), 0)).where(*back_scope))
     ).scalar_one()
 
     return InvoiceSummary(

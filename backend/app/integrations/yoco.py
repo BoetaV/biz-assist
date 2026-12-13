@@ -17,6 +17,7 @@ import httpx
 from app.core.config import get_settings
 
 MIN_AMOUNT = Decimal("2.00")
+WEBHOOK_EVENTS = ["payment.succeeded", "refund.succeeded", "refund.failed"]
 TIMESTAMP_TOLERANCE = 180  # seconds; Yoco recommends up to 3 minutes
 
 
@@ -92,13 +93,31 @@ async def create_checkout(
     )
 
 
+async def refund_checkout(
+    secret_key: str,
+    checkout_id: str,
+    *,
+    amount: Decimal,
+    metadata: dict[str, str],
+    idempotency_key: str,
+) -> dict[str, Any]:
+    """Returns id, refundId, message and status ("succeeded" or "pending")."""
+    return await _call(
+        secret_key,
+        "POST",
+        f"checkouts/{checkout_id}/refund",
+        json={"amount": to_cents(amount), "metadata": metadata},
+        headers={"Idempotency-Key": idempotency_key},
+    )
+
+
 async def register_webhook(secret_key: str, *, name: str, url: str) -> dict[str, Any]:
     """Returns id, mode (live | test) and secret ("whsec_...", only ever returned here)."""
     return await _call(
         secret_key,
         "POST",
         "webhooks",
-        json={"name": name, "url": url, "events": ["payment.succeeded"]},
+        json={"name": name, "url": url, "events": WEBHOOK_EVENTS},
     )
 
 

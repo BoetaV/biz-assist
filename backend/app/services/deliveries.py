@@ -421,7 +421,7 @@ def draft_credit(invoice: Invoice, shortfall: dict[uuid.UUID, Decimal]) -> list[
     ]
 
 
-def _settle_shortfall(notes: Sequence[DeliveryNote], shortfall: dict[uuid.UUID, Decimal]) -> None:
+def settle_shortfall(notes: Sequence[DeliveryNote], shortfall: dict[uuid.UUID, Decimal]) -> None:
     """Mark missing goods as credited on the notes they were missing from."""
     left = dict(shortfall)
     for n in notes:
@@ -453,7 +453,7 @@ async def credit_shortfall(
             "This invoice is already paid, so the customer is owed a refund, not a credit. "
             "Deliver the rest on a new delivery note, or refund them."
         )
-    _settle_shortfall(notes, shortfall)
+    settle_shortfall(notes, shortfall)
     numbers = ", ".join(n.number for n in notes if n.status in DONE)
     # issue_credit_note commits this and the changes above in one transaction; if it refuses,
     # nothing is saved.

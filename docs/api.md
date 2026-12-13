@@ -259,6 +259,20 @@ Owner, admin and accountant. Periods up to a year.
 
 **Photos on WhatsApp:** any inbound image is checked for a delivery-note QR code by the worker. A valid code attaches it (even from an unknown number), marks the note delivered and sets `needs_check`. **Templates to submit to Meta:** `delivery_note_sent` (document header, 4 variables) and `delivery_confirmation` (4 variables, quick replies "Received" and "Problem").
 
+## Refunds & reversals (milestone 16)
+
+Owner and admin (listing: everyone). An invoice only changes once the money has moved.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/invoices/{id}/refunds` | `{refunds, payments: [{payment_id, refundable, automatic}]}`. `automatic`: Yoco can send it back |
+| POST | `/invoices/{id}/refunds` | `{payment_id, kind, outcome: credit\|reopen, amount, reason, through_provider?, for_shortfall?, effective_on?}`. `credit` issues a credit note for exactly that amount; `reopen` makes it owed again. Chargebacks and bank reversals always reopen |
+| POST | `/refunds/{id}/retry` · `/refunds/{id}/settle` `{done}` | A pending Yoco refund: ask again (same idempotency key), or enter what the Yoco app shows |
+| GET | `/invoices/{id}/evidence` | ZIP: timeline and WhatsApp conversation, invoice, quote, delivery notes, signatures and photos |
+| GET | `/auth/signups` | No session. `{open}`. When closed, `/auth/register` returns 403 except for invited addresses |
+
+Yoco sends `refund.succeeded` / `refund.failed` to the same webhook. Accounts connected before this release only subscribed to payments: disconnect and reconnect Yoco once. PayFast refunds are made in the PayFast dashboard and recorded here. Template to submit to Meta: `refund_processed` (4 variables).
+
 ## Errors
 
 FastAPI's standard shape: `{"detail": "message"}`, or for 422 validation errors `{"detail": [{loc, msg, type}]}`. `ApiError.userMessage` in `frontend/lib/api.ts` turns both into one readable line.

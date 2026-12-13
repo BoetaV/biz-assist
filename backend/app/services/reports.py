@@ -5,7 +5,7 @@ returns a JSON-ready dict. Everything is unit-tested in tests/test_reports.py.
 
 Definitions
 - Revenue: invoiced amounts excl. VAT, less credit notes (excl. VAT), by issue date.
-- Invoiced: the same incl. VAT. Collected: payments received (incl. VAT), by payment date.
+- Invoiced: the same incl. VAT. Collected: payments received less refunds (incl. VAT), by date.
 - Collection rate: collected / invoiced for the period (can exceed 100% when old debt is paid).
 - Outstanding / overdue / ageing: reconstructed as at the period end from payments and
   credits up to that date, so past reports show what was owed then.
@@ -33,6 +33,8 @@ from app.models import (
     Payment,
     Quote,
     QuoteStatus,
+    Refund,
+    RefundStatus,
 )
 from app.services.debtors import age_balances
 from app.services.totals import ZERO
@@ -332,6 +334,16 @@ async def load_inputs(session: AsyncSession, business_id: uuid.UUID, until: date
             )
         )
     ).all()
+    # Money given back counts against the month it went out, like a negative payment.
+    returned = (
+        await session.execute(
+            select(Refund.invoice_id, Refund.effective_on, -Refund.amount).where(
+                Refund.business_id == business_id,
+                Refund.status == RefundStatus.succeeded,
+                Refund.effective_on <= until,
+            )
+        )
+    ).all()
     credits = (
         await session.execute(
             select(
@@ -388,7 +400,8 @@ async def load_inputs(session: AsyncSession, business_id: uuid.UUID, until: date
 
     return Inputs(
         invoices=[InvoiceRow(*r) for r in invoices],
-        payments=[PaymentRow(*r) for r in payments],
+        payments=[PaymentRow(*r) for r in payments]
+        + [PaymentRow(inv_id, on, amt) for inv_id, on, amt in returned if on],
         credits=[CreditRow(*r) for r in credits],
         lines=[LineRow(inv_id, pid, desc, amt) for inv_id, pid, desc, amt in lines if inv_id],
         quotes=[

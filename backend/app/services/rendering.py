@@ -210,6 +210,37 @@ async def render_delivery_pdf(business: Business, note: Any) -> bytes:
     return await asyncio.to_thread(_write_pdf, html)
 
 
+async def render_evidence_pdf(
+    business: Business, invoice: Invoice, events: Any, messages: Any
+) -> bytes:
+    from zoneinfo import ZoneInfo
+
+    from app.models import WaDirection
+    from app.services.documents import today_sa
+
+    tz = ZoneInfo(get_settings().timezone)
+
+    def row(m: Any) -> dict[str, str]:
+        at = m.sent_at or m.created_at
+        at = (at if at.tzinfo else at.replace(tzinfo=UTC)).astimezone(tz)
+        inbound = m.direction is WaDirection.inbound
+        return {
+            "day": f"{format_date(at.date())}, {at:%H:%M}",
+            "who": "Customer" if inbound else f"You ({m.status.value})",
+            "body": m.body,
+        }
+
+    html = _env.get_template("evidence.html").render(
+        business=business,
+        invoice=invoice,
+        events=events,
+        messages=[row(m) for m in messages],
+        today=today_sa(),
+        accent=business.brand_color or "#3B6EF6",
+    )
+    return await asyncio.to_thread(_write_pdf, html)
+
+
 _DASH = chr(0x2013)  # en dash for "no value"
 
 

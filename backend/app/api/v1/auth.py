@@ -2,6 +2,7 @@ import jwt
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 
+from app.core.config import get_settings
 from app.core.deps import CurrentUser, SessionDep
 from app.core.security import (
     REFRESH_COOKIE,
@@ -22,12 +23,22 @@ from app.schemas.auth import (
 from app.services import auth as auth_service
 from app.services import passwords
 from app.services.business import list_user_businesses
+from app.services.team import is_invited
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+@router.get("/signups")
+async def signups() -> dict[str, bool]:
+    return {"open": get_settings().signups_open}
+
+
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def register(data: RegisterIn, response: Response, session: SessionDep) -> User:
+    if not get_settings().signups_open and not await is_invited(session, data.email):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Biz-Assist isn't open for new accounts yet."
+        )
     try:
         user = await auth_service.register_user(session, data)
     except auth_service.EmailTakenError:

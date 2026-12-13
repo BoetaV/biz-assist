@@ -26,6 +26,8 @@ from app.models import (
     Invoice,
     InvoiceStatus,
     Payment,
+    Refund,
+    RefundStatus,
 )
 from app.schemas.document import VatLine
 from app.services.documents import invoice_query_for, vat_breakdown
@@ -240,12 +242,31 @@ async def export(
                 .order_by(Payment.paid_at)
             )
         ).all()
+        back = (
+            await session.execute(
+                select(Refund, Invoice.number, Customer.name)
+                .join(Invoice, Invoice.id == Refund.invoice_id)
+                .join(Customer, Customer.id == Refund.customer_id)
+                .where(
+                    Refund.business_id == business_id,
+                    Refund.status == RefundStatus.succeeded,
+                    Refund.effective_on >= start,
+                    Refund.effective_on <= end,
+                )
+            )
+        ).all()
+        table: list[tuple[date, list[object]]] = [
+            (p.paid_at, [p.paid_at, num, name, p.amount, p.method.value, p.reference])
+            for p, num, name in rows
+        ]
+        table += [
+            (r.effective_on, [r.effective_on, num, name, -r.amount, r.kind.value, r.reason])
+            for r, num, name in back
+            if r.effective_on
+        ]
         return _csv(
             ["Date", "Invoice", "Customer", "Amount", "Method", "Reference"],
-            (
-                [p.paid_at, num, name, p.amount, p.method.value, p.reference]
-                for p, num, name in rows
-            ),
+            (row for _, row in sorted(table, key=lambda item: item[0])),
         )
     customers = (
         await session.execute(
